@@ -1,0 +1,42 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "drum-machine1"
+version = "0.1.0"
+description = "Linux-first Python terminal drum machine scaffold inspired by DrumBrute Impact workflow"
+readme = "README.md"
+requires-python = ">=3.11"
+authors = [{ name = "DrumMachine1 Contributors" }]
+dependencies = [
+  "numpy>=1.26",
+  "sounddevice>=0.4.7",
+  "textual>=0.60",
+  "pydantic>=2.7",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.0",
+  "ruff>=0.4",
+  "black>=24.0",
+]
+
+[tool.setuptools.packages.find]
+include = ["drum_machine*"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["drum_machine/tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B"]
+
+[tool.black]
+line-length = 100
+target-version = ["py311"]
