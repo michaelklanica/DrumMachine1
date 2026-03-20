@@ -1,0 +1,37 @@
+{
+  "name": "Starter Groove",
+  "tempo_bpm": 124,
+  "swing": 0.0,
+  "kit": {
+    "name": "Default Kit",
+    "voice_params": {
+      "kick": {
+        "frequency": 55.0,
+        "decay": 0.25,
+        "attack": 0.001,
+        "drive": 0.1,
+        "level": 1.0
+      }
+    }
+  },
+  "patterns": [
+    {
+      "id": "A1",
+      "length_steps": 16,
+      "tracks": {
+        "kick": {
+          "voice": "kick",
+          "steps": [
+            { "step": 0, "velocity": 1.0 },
+            { "step": 4, "velocity": 0.85 },
+            { "step": 8, "velocity": 1.0 },
+            { "step": 12, "velocity": 0.85 }
+          ]
+        }
+      }
+    }
+  ],
+  "chain": {
+    "order": ["A1", "A1"]
+  }
+}
