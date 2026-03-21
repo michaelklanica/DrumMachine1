@@ -2,7 +2,7 @@
 
 DrumMachine1 is a Linux-first Python terminal drum machine scaffold inspired by the Arturia DrumBrute Impact workflow.
 
-## Current scope (Phase 9 stabilization pass)
+## Current scope (Phase 10 groove layer)
 
 - Typed domain model for projects, patterns, chains, and drum parameters
 - Versioned JSON project persistence (save/load)
@@ -14,6 +14,7 @@ DrumMachine1 is a Linux-first Python terminal drum machine scaffold inspired by 
 - **Chain workflow UI:** add/remove/reorder entries and edit repeats
 - Scheduler/audio diagnostics hooks for timing lag and queue pressure
 - Improved transport/audio lifecycle cleanup for repeated play/stop cycles
+- Groove layer: global swing, step probability, timing/velocity humanization
 
 ## Quick start
 
@@ -62,6 +63,17 @@ pytest
 8. Stop and restart playback multiple times.
 9. Quit with `q` and confirm clean exit.
 
+## Manual groove checklist (Phase 10)
+
+1. `python -m drum_machine.main --ui`
+2. Program a straight closed-hat pattern.
+3. Open groove screen (`g`) and raise swing to `~0.20`.
+4. Lower a snare step probability with `,` and confirm intermittent hits.
+5. Raise timing/velocity humanize slightly and confirm stable playback.
+6. Save project from project screen (`G`) and reload it.
+7. Confirm groove/probability values are preserved.
+8. Set swing + humanize back to zero and probability to `1.0` for deterministic playback.
+
 ## Sequencer screen key controls
 
 - `Arrow keys`: move cursor in step grid
@@ -70,16 +82,29 @@ pytest
 - `[` / `]`: previous/next pattern
 - `a`: toggle accent on selected step
 - `+` / `-`: adjust selected step velocity
+- `,` / `.`: decrease/increase selected step probability
 - `m`: mute/unmute selected track
 - `<` / `>`: move 16-step page window
 - `k`: open kit editor
-- `g`: open project manager
+- `g`: open groove settings
+- `G`: open project manager
 - `o`: open pattern manager
 - `c`: open chain editor
 - `h` or `?`: toggle help footer
 - `q`: quit app
 
-## Project manager (from sequencer: `g`)
+## Groove screen (from sequencer: `g`)
+
+- `Up` / `Down`: select groove parameter
+- `Left` / `Right` (or `-` / `=`): adjust selected parameter
+- Parameters:
+  - `swing` in `0.0..0.5` (odd 1/16 steps delayed)
+  - `timing_humanize` in `0.0..1.0` (maps to up to ~10ms jitter)
+  - `velocity_humanize` in `0.0..1.0` (small bounded velocity jitter)
+
+Deterministic mode: with `swing=0.0`, `timing_humanize=0.0`, `velocity_humanize=0.0`, and step probability `1.0`, scheduling remains deterministic.
+
+## Project manager (from sequencer: `G`)
 
 - `n`: create new project (name prompt)
 - `s`: save project (path prompt)

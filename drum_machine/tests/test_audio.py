@@ -1,4 +1,5 @@
 import numpy as np
+import random
 
 from drum_machine.app.sequencer import Sequencer
 from drum_machine.audio.engine import AudioEngine
@@ -235,6 +236,72 @@ def test_scheduler_step_times_are_monotonic_and_deterministic() -> None:
         assert all(delta >= 0.0 for delta in deltas)
         assert min(deltas) >= 0.0
         assert max(deltas) <= round(step_duration * 8, 6)
+
+
+def test_scheduler_swing_applies_only_to_odd_steps() -> None:
+    project = default_project()
+    pid = project.current_pattern_id
+    project.groove.swing = 0.5
+    for idx in range(8):
+        project.patterns[pid].tracks["kick"].steps[idx].active = True
+
+    seq = Sequencer(project)
+    queue = EventQueue()
+    scheduler = StepScheduler(seq, queue.push, rng=random.Random(10))
+    scheduler.seed(0.0)
+    scheduler.schedule_until(1.0)
+
+    step_duration = seq.transport.step_duration_seconds
+    by_step = {event.step_index: event.time for event in queue.pop_due(1.0) if event.drum_id == "kick"}
+    assert by_step[0] == 0.0
+    assert by_step[1] == step_duration * 1.5
+    assert by_step[2] == step_duration * 2.0
+    assert by_step[3] == step_duration * 3.5
+
+
+def test_scheduler_probability_extremes_and_seeded_mid_value() -> None:
+    project = default_project()
+    pid = project.current_pattern_id
+    kick_step = project.patterns[pid].tracks["kick"].steps[0]
+    snare_step = project.patterns[pid].tracks["snare"].steps[0]
+    clap_step = project.patterns[pid].tracks["clap"].steps[0]
+    kick_step.active = True
+    snare_step.active = True
+    clap_step.active = True
+    kick_step.probability = 1.0
+    snare_step.probability = 0.0
+    clap_step.probability = 0.5
+
+    seq = Sequencer(project)
+    queue = EventQueue()
+    scheduler = StepScheduler(seq, queue.push, rng=random.Random(1))
+    scheduler.seed(0.0)
+    scheduler.schedule_until(0.0)
+
+    drums = [event.drum_id for event in queue.pop_due(0.0)]
+    assert "kick" in drums
+    assert "snare" not in drums
+    assert "clap" in drums
+
+
+def test_scheduler_humanize_bounds_and_velocity_clamp() -> None:
+    project = default_project()
+    pid = project.current_pattern_id
+    project.groove.timing_humanize = 1.0
+    project.groove.velocity_humanize = 1.0
+    step = project.patterns[pid].tracks["kick"].steps[0]
+    step.active = True
+    step.velocity = 1.0
+
+    seq = Sequencer(project)
+    queue = EventQueue()
+    scheduler = StepScheduler(seq, queue.push, rng=random.Random(2))
+    scheduler.seed(0.0)
+    scheduler.schedule_until(0.0)
+    event = queue.pop_due(1.0)[0]
+
+    assert -0.01 <= event.time <= 0.01
+    assert 0.0 <= event.velocity <= 1.0
 
 
 def test_engine_bounds_pending_events_and_reports_drops() -> None:

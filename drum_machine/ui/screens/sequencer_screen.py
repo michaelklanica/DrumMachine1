@@ -9,6 +9,7 @@ from drum_machine.app.controller import SequencerController
 from drum_machine.ui.widgets.help_bar import HelpBar
 from drum_machine.ui.widgets.step_grid import StepGrid
 from drum_machine.ui.screens.chain_screen import ChainScreen
+from drum_machine.ui.screens.groove_screen import GrooveScreen
 from drum_machine.ui.screens.kit_screen import KitScreen
 from drum_machine.ui.screens.pattern_screen import PatternScreen
 from drum_machine.ui.screens.project_screen import ProjectScreen
@@ -33,9 +34,12 @@ class SequencerScreen(Screen[None]):
         Binding("less_than", "page_left", show=False),
         Binding("greater_than", "page_right", show=False),
         Binding("k", "open_kit", show=False),
-        Binding("g", "open_project", show=False),
+        Binding("g", "open_groove", show=False),
+        Binding("G", "open_project", show=False),
         Binding("o", "open_patterns", show=False),
         Binding("c", "open_chain", show=False),
+        Binding("comma", "probability_down", show=False),
+        Binding("period", "probability_up", show=False),
         Binding("h", "toggle_help", show=False),
         Binding("question_mark", "toggle_help", show=False),
         Binding("q", "quit", show=False),
@@ -142,11 +146,22 @@ class SequencerScreen(Screen[None]):
     def action_open_project(self) -> None:
         self.app.push_screen(ProjectScreen(self.controller))
 
+    def action_open_groove(self) -> None:
+        self.app.push_screen(GrooveScreen(self.controller))
+
     def action_open_patterns(self) -> None:
         self.app.push_screen(PatternScreen(self.controller))
 
     def action_open_chain(self) -> None:
         self.app.push_screen(ChainScreen(self.controller))
+
+    def action_probability_down(self) -> None:
+        self.controller.adjust_step_probability(self.step_grid.selected_drum, self.step_grid.selected_step, -0.1)
+        self.step_grid.refresh_grid()
+
+    def action_probability_up(self) -> None:
+        self.controller.adjust_step_probability(self.step_grid.selected_drum, self.step_grid.selected_step, 0.1)
+        self.step_grid.refresh_grid()
 
     def action_toggle_help(self) -> None:
         self.show_help = not self.show_help

@@ -1,4 +1,5 @@
 from pathlib import Path
+import json
 
 import pytest
 
@@ -36,3 +37,25 @@ def test_failed_load_does_not_overwrite_controller_state(tmp_path: Path) -> None
 
     assert controller.project.name == original_name
     assert set(controller.project.patterns.keys()) == original_pattern_ids
+
+
+def test_v1_projects_migrate_probability_and_groove_defaults(tmp_path: Path) -> None:
+    project = default_project("Legacy")
+    legacy = json.loads(json.dumps(project, default=lambda o: o.__dict__))
+    legacy["version"] = 1
+    legacy.pop("groove", None)
+    for pattern in legacy["patterns"].values():
+        for track in pattern["tracks"].values():
+            for step in track["steps"]:
+                step.pop("probability", None)
+
+    path = tmp_path / "legacy.json"
+    path.write_text(json.dumps(legacy), encoding="utf-8")
+    loaded = load_project(path)
+
+    first = loaded.patterns[loaded.current_pattern_id].tracks["kick"].steps[0]
+    assert loaded.version == 2
+    assert first.probability == 1.0
+    assert loaded.groove.swing == 0.0
+    assert loaded.groove.timing_humanize == 0.0
+    assert loaded.groove.velocity_humanize == 0.0

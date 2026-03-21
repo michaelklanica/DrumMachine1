@@ -13,6 +13,7 @@ class StepTrigger:
     drum_id: str
     velocity: float
     accent: bool
+    probability: float
 
 
 class Sequencer:
@@ -97,9 +98,21 @@ class Sequencer:
                 if step.active:
                     snapshot = replace(step)
                     triggers.append(
-                        StepTrigger(drum_id=drum_id, velocity=snapshot.velocity, accent=snapshot.accent)
+                        StepTrigger(
+                            drum_id=drum_id,
+                            velocity=snapshot.velocity,
+                            accent=snapshot.accent,
+                            probability=snapshot.probability,
+                        )
                     )
             return triggers
+
+    def set_step_probability(self, pattern_id: str, drum_id: str, step_index: int, probability: float) -> None:
+        if not 0.0 <= probability <= 1.0:
+            raise ValueError("probability must be in range 0.0..1.0")
+        with self._lock:
+            step = self._get_step(pattern_id, drum_id, step_index)
+            step.probability = probability
 
     def get_current_step_events(self) -> list[StepTrigger]:
         with self._lock:

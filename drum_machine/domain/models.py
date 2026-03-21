@@ -8,10 +8,28 @@ class StepEvent:
     active: bool = False
     velocity: float = 1.0
     accent: bool = False
+    probability: float = 1.0
 
     def __post_init__(self) -> None:
         if not 0.0 <= self.velocity <= 1.0:
             raise ValueError("velocity must be in range 0.0..1.0")
+        if not 0.0 <= self.probability <= 1.0:
+            raise ValueError("probability must be in range 0.0..1.0")
+
+
+@dataclass
+class GrooveSettings:
+    swing: float = 0.0
+    timing_humanize: float = 0.0
+    velocity_humanize: float = 0.0
+
+    def __post_init__(self) -> None:
+        if not 0.0 <= self.swing <= 0.5:
+            raise ValueError("swing must be in range 0.0..0.5")
+        if not 0.0 <= self.timing_humanize <= 1.0:
+            raise ValueError("timing_humanize must be in range 0.0..1.0")
+        if not 0.0 <= self.velocity_humanize <= 1.0:
+            raise ValueError("velocity_humanize must be in range 0.0..1.0")
 
 
 @dataclass
@@ -122,3 +140,4 @@ class Project:
     patterns: dict[str, Pattern]
     chain: PatternChain
     kit: Kit
+    groove: GrooveSettings = field(default_factory=GrooveSettings)
