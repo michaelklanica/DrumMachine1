@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import logging
 import time
 
 from drum_machine.app.controller import SequencerController
@@ -97,7 +98,13 @@ def main() -> None:
     parser.add_argument("--demo", action="store_true", help="run phase-5 sequencer-driven audio demo")
     parser.add_argument("--ui", action="store_true", help="launch phase-8 Textual sequencer UI")
     parser.add_argument("--seconds", type=float, default=12.0, help="demo duration in seconds")
+    parser.add_argument("--debug", action="store_true", help="enable debug logging and diagnostics warnings")
     args = parser.parse_args()
+    if args.debug:
+        logging.basicConfig(
+            level=logging.DEBUG,
+            format="%(asctime)s %(levelname)s [%(name)s] %(message)s",
+        )
 
     if args.demo:
         try:

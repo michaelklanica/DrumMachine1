@@ -176,3 +176,21 @@ def test_save_load_roundtrip_through_controller(tmp_path: Path) -> None:
     assert loaded_controller.project.patterns.keys() == controller.project.patterns.keys()
     assert loaded_controller.project.chain.entries == controller.project.chain.entries
     assert loaded_controller.project.kit.kick.drive == 0.72
+
+
+def test_new_project_while_playing_stops_transport_safely() -> None:
+    controller = SequencerController.create_default(with_audio=False)
+    controller.play_stop_toggle()
+    assert controller.sequencer.transport.state.is_playing is True
+
+    controller.new_project("Stopped")
+
+    assert controller.sequencer.transport.state.is_playing is False
+    assert controller.project.name == "Stopped"
+
+
+def test_controller_exposes_diagnostics_payload() -> None:
+    controller = SequencerController.create_default(with_audio=False)
+    payload = controller.diagnostics()
+    assert "transport" in payload
+    assert "scheduler" in payload

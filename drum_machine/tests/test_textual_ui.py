@@ -124,3 +124,24 @@ def test_project_pattern_chain_screens_render_and_update_state() -> None:
             await pilot.press("q")
 
     asyncio.run(run())
+
+
+def test_repeated_screen_switches_keep_ui_stable() -> None:
+    async def run() -> None:
+        controller = SequencerController.create_default(with_audio=False)
+        app = DrumMachineTextualApp(controller)
+        async with app.run_test() as pilot:
+            for _ in range(3):
+                await pilot.press("o")
+                assert isinstance(app.screen, PatternScreen)
+                await pilot.press("escape")
+                await pilot.press("c")
+                assert isinstance(app.screen, ChainScreen)
+                await pilot.press("escape")
+                await pilot.press("g")
+                assert isinstance(app.screen, ProjectScreen)
+                await pilot.press("escape")
+            assert isinstance(app.screen, SequencerScreen)
+            await pilot.press("q")
+
+    asyncio.run(run())
