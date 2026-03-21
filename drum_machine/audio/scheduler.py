@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import heapq
 import logging
+import random
 import threading
 import time
 from dataclasses import dataclass, field
@@ -62,12 +63,14 @@ class StepScheduler:
         lookahead_seconds: float = 0.075,
         wake_interval_seconds: float = 0.008,
         clock: Callable[[], float] | None = None,
+        rng: random.Random | None = None,
     ) -> None:
         self.sequencer = sequencer
         self.event_sink = event_sink
         self.lookahead_seconds = lookahead_seconds
         self.wake_interval_seconds = wake_interval_seconds
         self._clock = clock or time.monotonic
+        self._rng = rng or random.Random()
         self._next_step_time = 0.0
         self._playback_start_clock = 0.0
         self._thread: threading.Thread | None = None
@@ -78,19 +81,60 @@ class StepScheduler:
         self._last_schedule_lag_seconds = 0.0
         self._max_schedule_lag_seconds = 0.0
         self._lag_warning_count = 0
+        self._last_emitted_step_time = -1.0
 
     def seed(self, start_time: float = 0.0) -> None:
         with self._lock:
             self._next_step_time = start_time
 
+    def set_random_seed(self, seed: int) -> None:
+        self._rng.seed(seed)
+
+    def _compute_swing_offset(self, step_index: int, step_duration: float) -> float:
+        groove = self.sequencer.project.groove
+        if groove.swing <= 0.0 or step_index % 2 == 0:
+            return 0.0
+        return groove.swing * step_duration
+
+    def _compute_timing_humanize_offset(self, step_duration: float) -> float:
+        groove = self.sequencer.project.groove
+        if groove.timing_humanize <= 0.0:
+            return 0.0
+        max_seconds = groove.timing_humanize * 0.010
+        bounded = min(max_seconds, step_duration * 0.2)
+        return self._rng.uniform(-bounded, bounded)
+
+    def _humanize_velocity(self, velocity: float) -> float:
+        groove = self.sequencer.project.groove
+        if groove.velocity_humanize <= 0.0:
+            return velocity
+        max_delta = groove.velocity_humanize * 0.15
+        jitter = self._rng.uniform(-max_delta, max_delta)
+        return min(1.0, max(0.0, velocity + jitter))
+
+    def _step_time_with_groove(self, step_time: float, step_index: int, step_duration: float) -> float:
+        candidate = step_time + self._compute_swing_offset(step_index, step_duration)
+        candidate += self._compute_timing_humanize_offset(step_duration)
+        if self._last_emitted_step_time >= 0.0 and candidate < self._last_emitted_step_time:
+            candidate = self._last_emitted_step_time + 1e-6
+        return candidate
+
     def _emit_step_events(self, step_time: float) -> None:
         pattern_id, step_index = self.sequencer.get_transport_position()
+        step_duration = self.sequencer.transport.step_duration_seconds
+        grooved_step_time = self._step_time_with_groove(step_time, step_index, step_duration)
+        self._last_emitted_step_time = grooved_step_time
+
         for step_event in self.sequencer.get_current_step_events():
+            if step_event.probability <= 0.0:
+                continue
+            if step_event.probability < 1.0 and self._rng.random() > step_event.probability:
+                continue
             self.event_sink(
                 TriggerEvent(
-                    time=step_time,
+                    time=grooved_step_time,
                     drum_id=step_event.drum_id,
-                    velocity=step_event.velocity,
+                    velocity=self._humanize_velocity(step_event.velocity),
                     accent=step_event.accent,
                     pattern_id=pattern_id,
                     step_index=step_index,
@@ -121,6 +165,7 @@ class StepScheduler:
         self._last_schedule_lag_seconds = 0.0
         self._max_schedule_lag_seconds = 0.0
         self._lag_warning_count = 0
+        self._last_emitted_step_time = -1.0
 
     def set_project(self, sequencer: Sequencer) -> None:
         was_playing = self.sequencer.transport.state.is_playing

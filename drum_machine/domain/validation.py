@@ -23,6 +23,8 @@ def validate_pattern(pattern: Pattern) -> None:
         for step in track.steps:
             if not 0.0 <= step.velocity <= 1.0:
                 raise ValidationError("velocity must be in range 0.0..1.0")
+            if not 0.0 <= step.probability <= 1.0:
+                raise ValidationError("probability must be in range 0.0..1.0")
 
 
 
@@ -42,3 +44,10 @@ def validate_project(project: Project) -> None:
             raise ValidationError(f"chain references missing pattern '{entry.pattern_id}'")
         if entry.repeats < 1:
             raise ValidationError("chain repeats must be >= 1")
+
+    if not 0.0 <= project.groove.swing <= 0.5:
+        raise ValidationError("project swing must be in range 0.0..0.5")
+    if not 0.0 <= project.groove.timing_humanize <= 1.0:
+        raise ValidationError("project timing_humanize must be in range 0.0..1.0")
+    if not 0.0 <= project.groove.velocity_humanize <= 1.0:
+        raise ValidationError("project velocity_humanize must be in range 0.0..1.0")

@@ -194,3 +194,21 @@ def test_controller_exposes_diagnostics_payload() -> None:
     payload = controller.diagnostics()
     assert "transport" in payload
     assert "scheduler" in payload
+
+
+def test_groove_and_probability_controls_clamp_and_update_state() -> None:
+    controller = SequencerController.create_default(with_audio=False)
+
+    controller.set_swing(0.9)
+    controller.set_timing_humanize(-0.2)
+    controller.set_velocity_humanize(1.5)
+    controller.set_step_probability("kick", 0, 2.0)
+
+    groove = controller.get_groove_settings()
+    assert groove.swing == 0.5
+    assert groove.timing_humanize == 0.0
+    assert groove.velocity_humanize == 1.0
+    assert controller.get_step("kick", 0).probability == 1.0
+
+    controller.adjust_step_probability("kick", 0, -0.7)
+    assert controller.get_step("kick", 0).probability == pytest.approx(0.3)

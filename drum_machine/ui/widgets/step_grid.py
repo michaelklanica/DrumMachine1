@@ -92,7 +92,11 @@ class StepGrid(Static):
             lines.append(" ".join(row))
 
         lines.append("")
-        lines.append(f"Page {self.page_start // self.PAGE_SIZE + 1} | Selected {self.selected_drum}:{self.selected_step + 1}")
+        selected = self.controller.get_step(self.selected_drum, self.selected_step)
+        lines.append(
+            f"Page {self.page_start // self.PAGE_SIZE + 1} | Selected {self.selected_drum}:{self.selected_step + 1} "
+            f"| Vel {selected.velocity:.2f} | Prob {selected.probability:.2f}"
+        )
         return "\n".join(lines)
 
     def refresh_grid(self) -> None:

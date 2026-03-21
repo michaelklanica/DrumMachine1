@@ -36,6 +36,7 @@ class TransportSnapshot:
     pattern_name: str
     pattern_length: int
     current_step_index: int
+    groove: GrooveSnapshot
 
 
 @dataclass(frozen=True)
@@ -45,6 +46,13 @@ class ProjectSummary:
     dirty: bool
     pattern_count: int
     chain_entry_count: int
+
+
+@dataclass(frozen=True)
+class GrooveSnapshot:
+    swing: float
+    timing_humanize: float
+    velocity_humanize: float
 
 
 class SequencerController:
@@ -127,6 +135,7 @@ class SequencerController:
             pattern_name=pattern.name,
             pattern_length=pattern.length,
             current_step_index=state.current_step_index,
+            groove=self.get_groove_settings(),
         )
 
     def get_project_summary(self) -> ProjectSummary:
@@ -172,6 +181,37 @@ class SequencerController:
         track = self.current_pattern.tracks[drum_id]
         self.sequencer.mute_track(self.project.current_pattern_id, drum_id, not track.muted)
         self.mark_dirty()
+
+    def set_step_probability(self, drum_id: str, step_index: int, probability: float) -> None:
+        clamped = min(1.0, max(0.0, probability))
+        self.sequencer.set_step_probability(self.project.current_pattern_id, drum_id, step_index, clamped)
+        self.mark_dirty()
+
+    def adjust_step_probability(self, drum_id: str, step_index: int, delta: float) -> None:
+        current = self.get_step(drum_id, step_index).probability
+        self.set_step_probability(drum_id, step_index, current + delta)
+
+    def set_swing(self, value: float) -> float:
+        self.project.groove.swing = min(0.5, max(0.0, value))
+        self.mark_dirty()
+        return self.project.groove.swing
+
+    def set_timing_humanize(self, value: float) -> float:
+        self.project.groove.timing_humanize = min(1.0, max(0.0, value))
+        self.mark_dirty()
+        return self.project.groove.timing_humanize
+
+    def set_velocity_humanize(self, value: float) -> float:
+        self.project.groove.velocity_humanize = min(1.0, max(0.0, value))
+        self.mark_dirty()
+        return self.project.groove.velocity_humanize
+
+    def get_groove_settings(self) -> GrooveSnapshot:
+        return GrooveSnapshot(
+            swing=self.project.groove.swing,
+            timing_humanize=self.project.groove.timing_humanize,
+            velocity_humanize=self.project.groove.velocity_humanize,
+        )
 
     def get_current_kit(self) -> Kit:
         return self.project.kit

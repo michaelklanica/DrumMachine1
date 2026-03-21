@@ -8,7 +8,7 @@ from drum_machine.ui.screens.sequencer_screen import SequencerScreen
 
 class DrumMachineTextualApp(App[None]):
     TITLE = "DrumMachine1"
-    SUB_TITLE = "Phase 9 Stabilization"
+    SUB_TITLE = "Phase 10 Groove"
 
     def __init__(self, controller: SequencerController) -> None:
         super().__init__()

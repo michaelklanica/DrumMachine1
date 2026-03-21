@@ -10,6 +10,7 @@ from drum_machine.domain.models import (
     ClapParams,
     ClosedHatParams,
     CymbalParams,
+    GrooveSettings,
     KickParams,
     Kit,
     OpenHatParams,
@@ -23,7 +24,7 @@ from drum_machine.domain.models import (
 )
 from drum_machine.domain.validation import validate_project
 
-CURRENT_PROJECT_VERSION = 1
+CURRENT_PROJECT_VERSION = 2
 
 
 def _migrate_to_current(data: dict[str, Any]) -> dict[str, Any]:
@@ -35,8 +36,21 @@ def _migrate_to_current(data: dict[str, Any]) -> dict[str, Any]:
 
     migrated = dict(data)
     while migrated["version"] < CURRENT_PROJECT_VERSION:
-        # Placeholder for future migration handlers.
+        if migrated["version"] == 1:
+            migrated = _migrate_v1_to_v2(migrated)
         migrated["version"] += 1
+    return migrated
+
+
+def _migrate_v1_to_v2(data: dict[str, Any]) -> dict[str, Any]:
+    migrated = dict(data)
+    patterns = migrated.get("patterns", {})
+    for _, pattern in patterns.items():
+        tracks = pattern.get("tracks", {})
+        for _, track in tracks.items():
+            for step in track.get("steps", []):
+                step.setdefault("probability", 1.0)
+    migrated.setdefault("groove", {"swing": 0.0, "timing_humanize": 0.0, "velocity_humanize": 0.0})
     return migrated
 
 
@@ -49,7 +63,7 @@ def _project_from_dict(data: dict[str, Any]) -> Project:
     for pattern_id, p in data["patterns"].items():
         tracks: dict[str, TrackPattern] = {}
         for drum_id, t in p["tracks"].items():
-            steps = [StepEvent(**s) for s in t["steps"]]
+            steps = [StepEvent(**{**s, "probability": s.get("probability", 1.0)}) for s in t["steps"]]
             tracks[drum_id] = TrackPattern(drum_id=t["drum_id"], steps=steps, muted=t.get("muted", False))
         patterns[pattern_id] = Pattern(
             pattern_id=p["pattern_id"],
@@ -77,6 +91,7 @@ def _project_from_dict(data: dict[str, Any]) -> Project:
         patterns=patterns,
         chain=PatternChain(entries=[ChainEntry(**entry) for entry in data["chain"]["entries"]]),
         kit=kit,
+        groove=GrooveSettings(**data.get("groove", {})),
     )
     validate_project(project)
     return project

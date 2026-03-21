@@ -2,6 +2,7 @@ import asyncio
 
 from drum_machine.app.controller import SequencerController
 from drum_machine.ui.screens.chain_screen import ChainScreen
+from drum_machine.ui.screens.groove_screen import GrooveScreen
 from drum_machine.ui.screens.kit_screen import KitScreen
 from drum_machine.ui.screens.pattern_screen import PatternScreen
 from drum_machine.ui.screens.project_screen import ProjectScreen
@@ -100,6 +101,10 @@ def test_project_pattern_chain_screens_render_and_update_state() -> None:
 
         async with app.run_test() as pilot:
             await pilot.press("g")
+            assert isinstance(app.screen, GrooveScreen)
+            await pilot.press("escape")
+
+            await pilot.press("G")
             assert isinstance(app.screen, ProjectScreen)
             await pilot.press("escape")
 
@@ -138,10 +143,33 @@ def test_repeated_screen_switches_keep_ui_stable() -> None:
                 await pilot.press("c")
                 assert isinstance(app.screen, ChainScreen)
                 await pilot.press("escape")
-                await pilot.press("g")
+                await pilot.press("G")
                 assert isinstance(app.screen, ProjectScreen)
                 await pilot.press("escape")
             assert isinstance(app.screen, SequencerScreen)
+            await pilot.press("q")
+
+    asyncio.run(run())
+
+
+def test_step_probability_and_groove_controls_edit_state() -> None:
+    async def run() -> None:
+        controller = SequencerController.create_default(with_audio=False)
+        app = DrumMachineTextualApp(controller)
+        async with app.run_test() as pilot:
+            await pilot.press("period")
+            assert controller.get_step("kick", 0).probability == 1.0
+            await pilot.press("comma")
+            assert controller.get_step("kick", 0).probability == 0.9
+
+            await pilot.press("g")
+            assert isinstance(app.screen, GrooveScreen)
+            await pilot.press("right")
+            assert controller.project.groove.swing == 0.02
+            await pilot.press("down")
+            await pilot.press("right")
+            assert controller.project.groove.timing_humanize == 0.05
+            await pilot.press("escape")
             await pilot.press("q")
 
     asyncio.run(run())
