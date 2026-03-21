@@ -2,12 +2,13 @@
 
 DrumMachine1 is a Linux-first Python terminal drum machine scaffold inspired by the Arturia DrumBrute Impact workflow.
 
-## Current scope (Phases 1–3)
+## Current scope (Phase 4)
 
 - Typed domain model for projects, patterns, chains, and drum parameters
 - Versioned human-readable JSON persistence
 - Deterministic sequencer core at fixed 1/16 resolution
-- Minimal audio vertical slice with event queue + kick synth voice
+- Audio vertical slice with event queue + synthesized drum voices
+- Implemented voices: kick, snare, clap, closed hat, open hat, cymbal, tom
 - Placeholder Textual UI (full TUI intentionally deferred)
 
 ## Quick start
@@ -25,10 +26,10 @@ source .venv/bin/activate
 pip install -e .[dev]
 ```
 
-### 3) Run the kick demo
+### 3) Run the multi-drum demo
 
 ```bash
-python -m drum_machine.main --demo --seconds 6
+python -m drum_machine.main --demo --seconds 8
 ```
 
 ### 4) Run tests
@@ -41,4 +42,4 @@ pytest
 
 - MVP is synth-only.
 - MIDI and sample playback are intentionally not implemented yet.
-- Only the kick voice is implemented in the audio engine vertical slice.
+- The demo loop now exercises all seven MVP drum voices.

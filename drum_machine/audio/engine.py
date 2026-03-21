@@ -1,14 +1,19 @@
 from __future__ import annotations
 
 import queue
+from typing import Any
 
 import numpy as np
-import sounddevice as sd
+
+try:
+    import sounddevice as sd
+except OSError:
+    sd = None
 
 from drum_machine.audio.mixer import VoiceMixer
 from drum_machine.audio.scheduler import EventQueue, ScheduledEvent
-from drum_machine.audio.synths.kick import KickVoice
-from drum_machine.domain.models import KickParams, Project
+from drum_machine.audio.synths.factory import create_voice
+from drum_machine.domain.models import Project
 
 
 class AudioEngine:
@@ -16,7 +21,7 @@ class AudioEngine:
         self.project = project
         self.sample_rate = sample_rate
         self.block_size = block_size
-        self.stream: sd.OutputStream | None = None
+        self.stream: Any | None = None
         self.voice_mixer = VoiceMixer()
         self.event_queue = EventQueue()
         self._incoming: queue.SimpleQueue[ScheduledEvent] = queue.SimpleQueue()
@@ -33,22 +38,16 @@ class AudioEngine:
                 break
             self.event_queue.push(event)
 
-    def _callback(self, outdata: np.ndarray, frames: int, _time: object, status: sd.CallbackFlags) -> None:
+    def _callback(self, outdata: np.ndarray, frames: int, _time: object, status: object) -> None:
         if status:
-            # avoid noisy logging in tests; runtime clients can inspect status in a richer integration
             pass
 
         self._drain_incoming()
         block_end = self._stream_time + (frames / self.sample_rate)
         due = self.event_queue.pop_due(block_end)
         for event in due:
-            if event.drum_id == "kick":
-                voice = KickVoice(
-                    params=self.project.kit.kick,
-                    velocity=event.velocity,
-                    accent=event.accent,
-                    sample_rate=self.sample_rate,
-                )
+            voice = create_voice(event=event, project=self.project, sample_rate=self.sample_rate)
+            if voice is not None:
                 self.voice_mixer.add_voice(voice)
 
         mono = self.voice_mixer.render(frames)
@@ -58,6 +57,8 @@ class AudioEngine:
     def start(self) -> None:
         if self.stream is not None:
             return
+        if sd is None:
+            raise RuntimeError("sounddevice requires PortAudio on this system")
         self.stream = sd.OutputStream(
             samplerate=self.sample_rate,
             channels=1,

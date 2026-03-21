@@ -15,12 +15,15 @@ class KickVoice(Voice):
         sample_rate: int,
         accent_multiplier: float = 1.2,
     ) -> None:
-        self.params = params
         self.sample_rate = sample_rate
         self._sample_index = 0
         self._phase = 0.0
-        self._duration_samples = max(1, int(sample_rate * max(0.02, params.decay * 2.5)))
-        self._amp_scale = params.level * velocity * (accent_multiplier if accent else 1.0)
+
+        self.pitch = float(params.pitch)
+        self.decay = float(params.decay)
+        self.drive = float(params.drive)
+        self._duration_samples = max(1, int(sample_rate * max(0.02, self.decay * 2.5)))
+        self._amp_scale = float(params.level) * velocity * (accent_multiplier if accent else 1.0)
 
     @property
     def finished(self) -> bool:
@@ -34,14 +37,14 @@ class KickVoice(Voice):
         idx = np.arange(self._sample_index, end)
 
         t = idx / self.sample_rate
-        amp_env = np.exp(-t / max(0.001, self.params.decay))
+        amp_env = np.exp(-t / max(0.001, self.decay))
         pitch_env = np.exp(-t / 0.03)
-        freq = self.params.pitch * (1.0 + 1.6 * pitch_env)
+        freq = self.pitch * (1.0 + 1.6 * pitch_env)
         phase_inc = (2.0 * np.pi * freq) / self.sample_rate
 
         phase = self._phase + np.cumsum(phase_inc)
         waveform = np.sin(phase) * amp_env
-        drive = max(0.0, self.params.drive)
+        drive = max(0.0, self.drive)
         saturated = np.tanh(waveform * (1.0 + drive * 6.0))
         out = saturated * self._amp_scale
 
