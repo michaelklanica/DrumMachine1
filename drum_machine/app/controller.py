@@ -4,9 +4,19 @@ from dataclasses import dataclass
 from typing import Callable
 
 from drum_machine.app.sequencer import Sequencer
-from drum_machine.audio.scheduler import StepScheduler
+from drum_machine.audio.scheduler import StepScheduler, TriggerEvent
 from drum_machine.domain.defaults import SUPPORTED_DRUM_IDS, default_empty_pattern, default_project
-from drum_machine.domain.models import Pattern, Project, StepEvent
+from drum_machine.domain.kit_params import (
+    DRUM_LABELS,
+    clamp_param_value,
+    get_drum_params,
+    get_param_value,
+    param_specs_for_drum,
+    reset_drum_params,
+    reset_param_value,
+    set_param_value,
+)
+from drum_machine.domain.models import Kit, Pattern, Project, StepEvent
 
 
 TRACK_ORDER = tuple(SUPPORTED_DRUM_IDS)
@@ -102,6 +112,43 @@ class SequencerController:
     def toggle_track_mute(self, drum_id: str) -> None:
         track = self.current_pattern.tracks[drum_id]
         self.sequencer.mute_track(self.project.current_pattern_id, drum_id, not track.muted)
+
+    def get_current_kit(self) -> Kit:
+        return self.project.kit
+
+    def get_drum_labels(self) -> dict[str, str]:
+        return DRUM_LABELS
+
+    def get_selected_drum_params(self, drum_id: str) -> list[tuple[str, str, float]]:
+        return [
+            (spec.field_name, spec.label, get_param_value(self.project.kit, drum_id, spec.field_name))
+            for spec in param_specs_for_drum(drum_id)
+        ]
+
+    def set_drum_param(self, drum_id: str, param_name: str, value: float) -> float:
+        return set_param_value(self.project.kit, drum_id, param_name, value)
+
+    def adjust_drum_param(self, drum_id: str, param_name: str, delta: float) -> float:
+        current = get_param_value(self.project.kit, drum_id, param_name)
+        next_value = clamp_param_value(drum_id, param_name, current + delta)
+        return self.set_drum_param(drum_id, param_name, next_value)
+
+    def reset_drum_param(self, drum_id: str, param_name: str) -> float:
+        return reset_param_value(self.project.kit, drum_id, param_name)
+
+    def reset_drum_to_defaults(self, drum_id: str) -> None:
+        reset_drum_params(self.project.kit, drum_id)
+
+    def get_drum_param_object(self, drum_id: str) -> object:
+        return get_drum_params(self.project.kit, drum_id)
+
+
+    def preview_drum(self, drum_id: str, velocity: float = 1.0, accent: bool = False) -> None:
+        if drum_id not in TRACK_ORDER:
+            raise KeyError(f"unsupported drum id: {drum_id}")
+        self.scheduler.event_sink(
+            TriggerEvent(time=0.0, drum_id=drum_id, velocity=velocity, accent=accent)
+        )
 
     def play_stop_toggle(self) -> None:
         if self.sequencer.transport.state.is_playing:

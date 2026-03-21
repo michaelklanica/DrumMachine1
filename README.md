@@ -2,7 +2,7 @@
 
 DrumMachine1 is a Linux-first Python terminal drum machine scaffold inspired by the Arturia DrumBrute Impact workflow.
 
-## Current scope (Phase 6)
+## Current scope (Phase 7)
 
 - Typed domain model for projects, patterns, chains, and drum parameters
 - Versioned human-readable JSON persistence
@@ -11,7 +11,8 @@ DrumMachine1 is a Linux-first Python terminal drum machine scaffold inspired by 
 - Thread-safe scheduler → audio `TriggerEvent` contract
 - Synth voices for: kick, snare, clap, closed_hat, open_hat, cymbal, tom
 - Audio engine voice instantiation + overlap mixing + voice cleanup
-- Minimal Textual sequencer screen with transport, editable step grid, and playback state
+- Textual sequencer screen with transport, editable step grid, and playback state
+- **New:** Textual kit editor screen for live drum parameter editing and preview
 
 ## Quick start
 
@@ -28,25 +29,22 @@ source .venv/bin/activate
 pip install -e .[dev]
 ```
 
-### 3) Launch the Phase 6 Textual sequencer UI
-
-```bash
-python -m drum_machine.main
-```
-
-Optional explicit UI flag:
+### 3) Launch the Textual UI
 
 ```bash
 python -m drum_machine.main --ui
 ```
 
-Legacy non-UI audio demo remains available:
+(Equivalent default command: `python -m drum_machine.main`.)
 
-```bash
-python -m drum_machine.main --demo --seconds 12
-```
+### 4) Open the kit editor
 
-### 4) Run tests
+1. Launch the UI with one of the commands above.
+2. From the sequencer screen, press `k`.
+3. Edit parameters with the key bindings listed below.
+4. Press `Enter` or `Esc` to return to the sequencer.
+
+### 5) Run tests
 
 ```bash
 pytest
@@ -62,13 +60,29 @@ pytest
 - `+` / `-`: adjust selected step velocity
 - `m`: mute/unmute selected track
 - `<` / `>`: move 16-step page window for long patterns
+- `k`: open kit editor
 - `h` or `?`: toggle help footer
+- `q`: quit
+
+## Kit editor key controls
+
+- `Up` / `Down`: select drum voice
+- `Ctrl+Up` / `Ctrl+Down` or `j` / `k`: select parameter
+- `Left` / `Right`: fine decrement/increment
+- `Shift+Left` / `Shift+Right`: coarse decrement/increment
+- `Tab` / `Shift+Tab` or `[` / `]`: previous/next drum voice
+- `r`: reset selected parameter to default
+- `R`: reset selected drum to default parameters
+- `Space`: preview selected drum with current parameters
+- `Enter` or `Esc`: return to sequencer screen
+- `h` or `?`: toggle kit help footer
 - `q`: quit
 
 ## Notes
 
+- Parameter edits are applied to project kit state immediately.
+- Future triggers use the updated kit parameters; already-active voices keep their trigger-time settings.
 - Pattern switching is immediate to the selected pattern and playback continues from step 1 of that pattern.
-- The playhead display mirrors transport/scheduler state; UI does not drive timing.
 - MVP remains synth-only.
 - MIDI and sample playback are intentionally not implemented yet.
 - Linux audio playback requires PortAudio available for `sounddevice`.

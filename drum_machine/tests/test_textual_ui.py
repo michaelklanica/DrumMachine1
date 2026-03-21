@@ -1,6 +1,8 @@
 import asyncio
 
 from drum_machine.app.controller import SequencerController
+from drum_machine.ui.screens.kit_screen import KitScreen
+from drum_machine.ui.screens.sequencer_screen import SequencerScreen
 from drum_machine.ui.textual_app import DrumMachineTextualApp
 
 
@@ -11,6 +13,7 @@ def test_sequencer_screen_keyboard_flow() -> None:
 
         async with app.run_test() as pilot:
             screen = app.screen
+            assert isinstance(screen, SequencerScreen)
             assert screen.step_grid.cursor_row == 0
             assert screen.step_grid.cursor_col == 0
 
@@ -29,6 +32,53 @@ def test_sequencer_screen_keyboard_flow() -> None:
 
             await pilot.press("p")
             assert controller.sequencer.transport.state.is_playing is False
+
+            await pilot.press("q")
+
+    asyncio.run(run())
+
+
+def test_kit_screen_navigation_and_parameter_editing() -> None:
+    async def run() -> None:
+        controller = SequencerController.create_default(with_audio=False)
+        app = DrumMachineTextualApp(controller)
+
+        async with app.run_test() as pilot:
+            assert isinstance(app.screen, SequencerScreen)
+
+            await pilot.press("k")
+            assert isinstance(app.screen, KitScreen)
+            kit_screen = app.screen
+
+            initial_pitch = controller.project.kit.kick.pitch
+            await pilot.press("right")
+            assert controller.project.kit.kick.pitch > initial_pitch
+
+            await pilot.press("shift+right")
+            assert controller.project.kit.kick.pitch >= initial_pitch + 6.0
+
+            await pilot.press("tab")
+            assert kit_screen.selected_drum == "snare"
+
+            await pilot.press("ctrl+down")
+            await pilot.press("right")
+            assert controller.project.kit.snare.noise_mix > 0.6
+
+            await pilot.press("up")
+            assert kit_screen.selected_drum == "kick"
+            await pilot.press("down")
+            assert kit_screen.selected_drum == "snare"
+
+            await pilot.press("ctrl+down")
+            await pilot.press("r")
+            assert controller.project.kit.snare.noise_mix == 0.6
+
+            await pilot.press("R")
+            assert controller.project.kit.snare.tone == 0.5
+            assert controller.project.kit.snare.level == 0.85
+
+            await pilot.press("enter")
+            assert isinstance(app.screen, SequencerScreen)
 
             await pilot.press("q")
 
