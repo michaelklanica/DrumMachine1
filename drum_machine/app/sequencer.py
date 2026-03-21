@@ -71,6 +71,11 @@ class Sequencer:
                 elif new_length < old_length:
                     track.steps = track.steps[:new_length]
             pattern.length = new_length
+            if (
+                self.transport.state.current_pattern_id == pattern_id
+                and self.transport.state.current_step_index >= new_length
+            ):
+                self.transport.state.current_step_index = max(0, new_length - 1)
 
     def _get_step(self, pattern_id: str, drum_id: str, step_index: int) -> StepEvent:
         pattern = self._pattern(pattern_id)
@@ -101,6 +106,10 @@ class Sequencer:
             pattern_id = self.transport.state.current_pattern_id
             step_index = self.transport.state.current_step_index
             return self.get_step_events(pattern_id, step_index)
+
+    def get_transport_position(self) -> tuple[str, int]:
+        with self._lock:
+            return self.transport.state.current_pattern_id, self.transport.state.current_step_index
 
     def reset_playback_position(self) -> None:
         with self._lock:

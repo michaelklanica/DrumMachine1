@@ -3,6 +3,7 @@ from __future__ import annotations
 from copy import deepcopy
 from dataclasses import dataclass
 from pathlib import Path
+import threading
 from typing import Callable
 
 from drum_machine.app.sequencer import Sequencer
@@ -61,6 +62,8 @@ class SequencerController:
         self._on_stop_audio = on_stop_audio
         self._current_project_path: str | None = None
         self._dirty = False
+        self._lock = threading.RLock()
+        self._engine: object | None = None
 
     @classmethod
     def create_default(cls, with_audio: bool = True) -> SequencerController:
@@ -77,12 +80,14 @@ class SequencerController:
 
             engine = AudioEngine(project)
             scheduler = StepScheduler(sequencer, event_sink=engine.enqueue_event)
-            return cls(
+            controller = cls(
                 project=project,
                 scheduler=scheduler,
                 on_start_audio=engine.start,
-                on_stop_audio=lambda: (scheduler.stop(), engine.stop()),
+                on_stop_audio=lambda: (scheduler.stop(), engine.stop(), engine.reset()),
             )
+            controller._engine = engine
+            return controller
 
         scheduler = StepScheduler(sequencer, event_sink=lambda _: None)
         return cls(project=project, scheduler=scheduler)
@@ -101,11 +106,15 @@ class SequencerController:
                 self.scheduler.stop()
 
     def _rebind_project(self, project: Project) -> None:
-        validate_project(project)
-        self.project = project
-        sequencer = Sequencer(project)
-        self.scheduler.set_project(sequencer)
-        self.sequencer = sequencer
+        with self._lock:
+            validate_project(project)
+            self.project = project
+            sequencer = Sequencer(project)
+            self.scheduler.set_project(sequencer)
+            self.sequencer = sequencer
+            if self._engine is not None:
+                self._engine.project = project
+                self._engine.reset()
 
     def transport_snapshot(self) -> TransportSnapshot:
         state = self.sequencer.transport.state
@@ -324,6 +333,7 @@ class SequencerController:
             raise ValueError(f"unknown pattern '{pattern_id}'")
         self._stop_transport_for_state_change()
         self.sequencer.set_current_pattern(pattern_id)
+        self.mark_dirty()
 
     def list_chain_entries(self) -> list[ChainEntry]:
         return list(self.project.chain.entries)
@@ -367,3 +377,12 @@ class SequencerController:
             raise IndexError("chain index out of range")
         self.project.chain.entries[index].repeats = repeats
         self.mark_dirty()
+
+    def diagnostics(self) -> dict[str, object]:
+        payload: dict[str, object] = {
+            "transport": self.transport_snapshot(),
+            "scheduler": self.scheduler.diagnostics(),
+        }
+        if self._engine is not None:
+            payload["audio"] = self._engine.diagnostics()
+        return payload

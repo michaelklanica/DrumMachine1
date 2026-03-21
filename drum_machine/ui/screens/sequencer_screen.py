@@ -45,6 +45,7 @@ class SequencerScreen(Screen[None]):
         super().__init__()
         self.controller = controller
         self.show_help = True
+        self._last_transport_signature: tuple[object, ...] | None = None
 
     def compose(self) -> ComposeResult:
         self.transport_bar = TransportBar()
@@ -56,13 +57,22 @@ class SequencerScreen(Screen[None]):
             yield self.help_bar
 
     def on_mount(self) -> None:
-        self.set_interval(0.05, self.refresh_from_controller)
+        self.set_interval(0.08, self.refresh_from_controller)
         self.refresh_from_controller()
 
     def refresh_from_controller(self) -> None:
         snapshot = self.controller.transport_snapshot()
+        signature = (
+            snapshot.pattern_id,
+            snapshot.pattern_length,
+            snapshot.current_step_index,
+            snapshot.is_playing,
+            snapshot.bpm,
+        )
         self.transport_bar.update_from_snapshot(snapshot)
-        self.step_grid.refresh_grid()
+        if signature != self._last_transport_signature:
+            self.step_grid.refresh_grid()
+            self._last_transport_signature = signature
         self.help_bar.display = self.show_help
 
     def action_cursor_left(self) -> None:

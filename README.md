@@ -2,7 +2,7 @@
 
 DrumMachine1 is a Linux-first Python terminal drum machine scaffold inspired by the Arturia DrumBrute Impact workflow.
 
-## Current scope (Phase 8)
+## Current scope (Phase 9 stabilization pass)
 
 - Typed domain model for projects, patterns, chains, and drum parameters
 - Versioned JSON project persistence (save/load)
@@ -12,6 +12,8 @@ DrumMachine1 is a Linux-first Python terminal drum machine scaffold inspired by 
 - **Project workflow UI:** new/save/load project management screen
 - **Pattern workflow UI:** create/duplicate/rename/delete/switch patterns
 - **Chain workflow UI:** add/remove/reorder entries and edit repeats
+- Scheduler/audio diagnostics hooks for timing lag and queue pressure
+- Improved transport/audio lifecycle cleanup for repeated play/stop cycles
 
 ## Quick start
 
@@ -36,11 +38,29 @@ python -m drum_machine.main --ui
 
 (Default also works: `python -m drum_machine.main`.)
 
+Debug mode (optional):
+
+```bash
+python -m drum_machine.main --ui --debug
+```
+
 ### 4) Run tests
 
 ```bash
 pytest
 ```
+
+## Manual stability checklist (Phase 9)
+
+1. `python -m drum_machine.main --ui`
+2. Start playback (`Enter` or `p`) and leave running for a few minutes.
+3. Toggle steps during playback (`Space`), adjust velocity/accent.
+4. Open kit editor (`k`) and edit drum params during playback.
+5. Switch patterns (`[`/`]`) and verify playhead remains stable.
+6. Open project/pattern/chain screens (`g`/`o`/`c`) and navigate repeatedly.
+7. Save and load a project from the project screen.
+8. Stop and restart playback multiple times.
+9. Quit with `q` and confirm clean exit.
 
 ## Sequencer screen key controls
 
@@ -89,7 +109,7 @@ Path workflow is intentionally simple: type a JSON path and press `Enter`.
 
 ## Safety behavior notes
 
-- New/load project stops transport first, then rebinds scheduler/sequencer state.
+- New/load project stops transport first, rebinds scheduler/sequencer state, and resets queued audio events.
 - Pattern switching via pattern manager stops transport first before switching.
 - Pattern deletion is blocked when:
   - it is the last remaining pattern, or

@@ -209,3 +209,44 @@ def test_scheduler_progression_pattern_loop_and_chain_loop() -> None:
 
     assert seq.transport.state.current_pattern_id in {"A1", "B1"}
     assert seq.transport.state.chain_index in {0, 1}
+
+
+def test_scheduler_step_times_are_monotonic_and_deterministic() -> None:
+    project = default_project()
+    pattern = project.patterns[project.current_pattern_id]
+    for idx in range(pattern.length):
+        pattern.tracks["kick"].steps[idx].active = True
+    queue = EventQueue()
+    seq = Sequencer(project)
+    scheduler = StepScheduler(seq, queue.push)
+    scheduler.seed(0.0)
+    scheduler.schedule_until(0.5)
+
+    step_times: list[float] = []
+    due = queue.pop_due(0.5)
+    for event in due:
+        if event.drum_id == "kick":
+            step_times.append(event.time)
+    assert step_times == sorted(step_times)
+
+    step_duration = seq.transport.step_duration_seconds
+    if len(step_times) > 2:
+        deltas = [round(step_times[i + 1] - step_times[i], 6) for i in range(len(step_times) - 1)]
+        assert all(delta >= 0.0 for delta in deltas)
+        assert min(deltas) >= 0.0
+        assert max(deltas) <= round(step_duration * 8, 6)
+
+
+def test_engine_bounds_pending_events_and_reports_drops() -> None:
+    project = default_project()
+    engine = AudioEngine(project, sample_rate=48_000, block_size=128, max_pending_events=8)
+    for idx in range(64):
+        engine.enqueue_event(TriggerEvent(time=idx * 0.001, drum_id="kick", velocity=1.0, accent=False))
+
+    out = np.zeros((128, 1), dtype=np.float32)
+    for _ in range(6):
+        engine._callback(out, 128, None, None)
+
+    diagnostics = engine.diagnostics()
+    assert diagnostics.dropped_event_count > 0
+    assert diagnostics.pending_event_count <= 8

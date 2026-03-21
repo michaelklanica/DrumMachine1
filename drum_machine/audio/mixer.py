@@ -20,7 +20,10 @@ class VoiceMixer:
             if not voice.finished:
                 alive.append(voice)
         self._voices = alive
-        return np.tanh(mix)
+        return mix
+
+    def clear(self) -> None:
+        self._voices.clear()
 
     @property
     def active_voice_count(self) -> int:

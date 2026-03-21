@@ -47,6 +47,7 @@ class StepGrid(Static):
         self.cursor_col = min(self.cursor_col, snapshot.pattern_length - 1)
 
     def _ensure_cursor_visible(self, pattern_length: int) -> None:
+        self.cursor_col = min(max(0, self.cursor_col), max(0, pattern_length - 1))
         if self.cursor_col < self.page_start:
             self.page_start = (self.cursor_col // self.PAGE_SIZE) * self.PAGE_SIZE
         elif self.cursor_col >= self.page_start + self.PAGE_SIZE:
