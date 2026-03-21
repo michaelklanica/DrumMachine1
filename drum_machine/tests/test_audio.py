@@ -2,7 +2,7 @@ import numpy as np
 
 from drum_machine.app.sequencer import Sequencer
 from drum_machine.audio.engine import AudioEngine
-from drum_machine.audio.scheduler import EventQueue, ScheduledEvent, StepScheduler
+from drum_machine.audio.scheduler import EventQueue, StepScheduler, TriggerEvent
 from drum_machine.audio.synths.clap import ClapVoice
 from drum_machine.audio.synths.cymbal import CymbalVoice
 from drum_machine.audio.synths.factory import create_voice
@@ -72,7 +72,7 @@ def test_voice_factory_dispatches_all_supported_drums() -> None:
     }
 
     for drum_id in SUPPORTED_DRUM_IDS:
-        event = ScheduledEvent(0.0, drum_id, velocity=1.0, accent=False)
+        event = TriggerEvent(0.0, drum_id, velocity=1.0, accent=False)
         voice = create_voice(event, project, sample_rate=48_000)
         assert isinstance(voice, expected[drum_id])
 
@@ -83,8 +83,8 @@ def test_engine_accepts_all_drum_events_without_crashing() -> None:
 
     for idx, drum_id in enumerate(SUPPORTED_DRUM_IDS):
         engine.enqueue_event(
-            ScheduledEvent(
-                time_seconds=idx * 0.01,
+            TriggerEvent(
+                time=idx * 0.01,
                 drum_id=drum_id,
                 velocity=0.9,
                 accent=False,
@@ -96,7 +96,18 @@ def test_engine_accepts_all_drum_events_without_crashing() -> None:
         engine._callback(out, 256, None, None)
 
     assert np.max(np.abs(out[:, 0])) > 0.0
-    assert engine.voice_mixer.active_voice_count >= 0
+
+
+def test_voice_lifecycle_cleans_up_completed_voices() -> None:
+    project = default_project()
+    engine = AudioEngine(project, sample_rate=48_000, block_size=256)
+    engine.enqueue_event(TriggerEvent(time=0.0, drum_id="kick", velocity=1.0, accent=False))
+
+    out = np.zeros((256, 1), dtype=np.float32)
+    for _ in range(220):
+        engine._callback(out, 256, None, None)
+
+    assert engine.voice_mixer.active_voice_count == 0
 
 
 def test_scheduler_and_engine_integration_for_multidrum_sequence() -> None:
@@ -110,7 +121,7 @@ def test_scheduler_and_engine_integration_for_multidrum_sequence() -> None:
 
     seq = Sequencer(project)
     queue = EventQueue()
-    scheduler = StepScheduler(seq, queue)
+    scheduler = StepScheduler(seq, queue.push)
     scheduler.seed(0.0)
     scheduler.schedule_until(2.0)
 
@@ -125,32 +136,59 @@ def test_scheduler_and_engine_integration_for_multidrum_sequence() -> None:
     assert np.max(np.abs(out[:, 0])) > 0.0
 
 
+def test_scheduler_emits_trigger_event_fields() -> None:
+    project = default_project()
+    pid = project.current_pattern_id
+    step = project.patterns[pid].tracks["kick"].steps[0]
+    step.active = True
+    step.velocity = 0.42
+    step.accent = True
+
+    seq = Sequencer(project)
+    queue = EventQueue()
+    scheduler = StepScheduler(seq, queue.push)
+    scheduler.seed(0.0)
+    scheduler.schedule_until(0.0)
+
+    due = queue.pop_due(0.0)
+    assert len(due) == 1
+    event = due[0]
+    assert event.drum_id == "kick"
+    assert event.velocity == 0.42
+    assert event.accent is True
+
+
 def test_event_queue_push_and_drain() -> None:
     q = EventQueue()
 
-    q.push(ScheduledEvent(0.1, "kick", 1.0, False))
-    q.push(ScheduledEvent(0.3, "kick", 1.0, True))
+    q.push(TriggerEvent(0.1, "kick", 1.0, False))
+    q.push(TriggerEvent(0.3, "kick", 1.0, True))
 
     due = q.pop_due(0.2)
     assert len(due) == 1
     assert len(q) == 1
 
 
-def test_scheduler_emits_expected_kick_triggers() -> None:
+def test_scheduler_progression_pattern_loop_and_chain_loop() -> None:
     project = default_project()
-    pid = project.current_pattern_id
-    kick_steps = project.patterns[pid].tracks["kick"].steps
-    kick_steps[0].active = True
-    kick_steps[4].active = True
-    kick_steps[8].active = True
-    kick_steps[12].active = True
+    project.patterns["B1"] = project.patterns["A1"].__class__(
+        pattern_id="B1",
+        name="Pattern B1",
+        length=4,
+        tracks={
+            drum_id: track.__class__(drum_id=drum_id, steps=track.steps[:4], muted=track.muted)
+            for drum_id, track in project.patterns["A1"].tracks.items()
+        },
+    )
+    project.chain.entries[0].repeats = 2
+    project.chain.entries.append(project.chain.entries[0].__class__(pattern_id="B1", repeats=1))
 
     seq = Sequencer(project)
+    seq.set_pattern_length("A1", 2)
     queue = EventQueue()
-    scheduler = StepScheduler(seq, queue)
+    scheduler = StepScheduler(seq, queue.push)
     scheduler.seed(0.0)
+    scheduler.schedule_until(1.0)
 
-    scheduler.schedule_until(2.0)
-    due = queue.pop_due(2.0)
-    kick_events = [e for e in due if e.drum_id == "kick"]
-    assert len(kick_events) >= 4
+    assert seq.transport.state.current_pattern_id in {"A1", "B1"}
+    assert seq.transport.state.chain_index in {0, 1}

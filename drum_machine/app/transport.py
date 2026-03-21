@@ -28,11 +28,13 @@ class Transport:
             raise ValueError("bpm must be > 0")
         self.state.bpm = bpm
 
+    def reset(self) -> None:
+        self.state.current_step_index = 0
+        self.state.chain_index = 0
+        self.state.chain_repeat_index = 0
+
     def start(self) -> None:
         self.state.is_playing = True
 
     def stop(self) -> None:
         self.state.is_playing = False
-        self.state.current_step_index = 0
-        self.state.chain_index = 0
-        self.state.chain_repeat_index = 0
