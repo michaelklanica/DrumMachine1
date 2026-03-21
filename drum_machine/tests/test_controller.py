@@ -1,6 +1,9 @@
 from pathlib import Path
 
 from drum_machine.app.controller import SequencerController
+from drum_machine.app.sequencer import Sequencer
+from drum_machine.audio.scheduler import StepScheduler, TriggerEvent
+from drum_machine.domain.defaults import default_project
 from drum_machine.io.project_store import load_project, save_project
 
 
@@ -77,3 +80,25 @@ def test_edited_kit_persists_through_save_load_roundtrip(tmp_path: Path) -> None
 
     assert loaded.kit.kick.drive == 0.72
     assert loaded.kit.open_hat.decay == 1.11
+
+
+def test_preview_starts_audio_and_emits_trigger_event() -> None:
+    project = default_project("Preview Test")
+    sequencer = Sequencer(project)
+    captured_events: list[TriggerEvent] = []
+    scheduler = StepScheduler(sequencer, event_sink=captured_events.append)
+    audio_starts = {"count": 0}
+
+    controller = SequencerController(
+        project=project,
+        scheduler=scheduler,
+        on_start_audio=lambda: audio_starts.__setitem__("count", audio_starts["count"] + 1),
+    )
+
+    controller.preview_drum("snare", velocity=0.7, accent=True)
+
+    assert audio_starts["count"] == 1
+    assert len(captured_events) == 1
+    assert captured_events[0].drum_id == "snare"
+    assert captured_events[0].velocity == 0.7
+    assert captured_events[0].accent is True

@@ -146,6 +146,8 @@ class SequencerController:
     def preview_drum(self, drum_id: str, velocity: float = 1.0, accent: bool = False) -> None:
         if drum_id not in TRACK_ORDER:
             raise KeyError(f"unsupported drum id: {drum_id}")
+        if self._on_start_audio:
+            self._on_start_audio()
         self.scheduler.event_sink(
             TriggerEvent(time=0.0, drum_id=drum_id, velocity=velocity, accent=accent)
         )
