@@ -1,0 +1,12 @@
+from textual.widgets import Static
+
+
+HELP_TEXT = (
+    "Arrows: Move  Space: Toggle  Enter/P: Play/Stop  [ and ]: Pattern  "
+    "A: Accent  +/-: Velocity  M: Mute Track  </>: Step Page  Q: Quit"
+)
+
+
+class HelpBar(Static):
+    def __init__(self) -> None:
+        super().__init__(HELP_TEXT, markup=False)

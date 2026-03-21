@@ -3,11 +3,13 @@ from __future__ import annotations
 import argparse
 import time
 
+from drum_machine.app.controller import SequencerController
 from drum_machine.app.sequencer import Sequencer
 from drum_machine.app.transport import Transport
 from drum_machine.audio.scheduler import StepScheduler
 from drum_machine.domain.defaults import default_empty_pattern, default_project
 from drum_machine.domain.models import ChainEntry
+from drum_machine.ui.textual_app import DrumMachineTextualApp
 
 
 def _build_phase5_demo_project() -> tuple[object, float]:
@@ -79,9 +81,21 @@ def run_demo(duration_seconds: float = 12.0) -> None:
         engine.stop()
 
 
+def run_ui() -> None:
+    try:
+        controller = SequencerController.create_default(with_audio=True)
+    except OSError as exc:
+        print(f"Audio unavailable ({exc}). Launching UI without playback audio output.")
+        controller = SequencerController.create_default(with_audio=False)
+
+    app = DrumMachineTextualApp(controller)
+    app.run()
+
+
 def main() -> None:
-    parser = argparse.ArgumentParser(description="DrumMachine1 demo entrypoint")
+    parser = argparse.ArgumentParser(description="DrumMachine1 entrypoint")
     parser.add_argument("--demo", action="store_true", help="run phase-5 sequencer-driven audio demo")
+    parser.add_argument("--ui", action="store_true", help="launch phase-6 Textual sequencer UI")
     parser.add_argument("--seconds", type=float, default=12.0, help="demo duration in seconds")
     args = parser.parse_args()
 
@@ -90,8 +104,10 @@ def main() -> None:
             run_demo(duration_seconds=args.seconds)
         except RuntimeError as exc:
             print(f"Demo unavailable: {exc}")
-    else:
-        print("No full TUI yet. Run `python -m drum_machine.main --demo` for phase-5 playback.")
+        return
+
+    if args.ui or not args.demo:
+        run_ui()
 
 
 if __name__ == "__main__":

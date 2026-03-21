@@ -1,0 +1,126 @@
+from __future__ import annotations
+
+from textual.app import ComposeResult
+from textual.binding import Binding
+from textual.containers import Vertical
+from textual.screen import Screen
+
+from drum_machine.app.controller import SequencerController
+from drum_machine.ui.widgets.help_bar import HelpBar
+from drum_machine.ui.widgets.step_grid import StepGrid
+from drum_machine.ui.widgets.transport_bar import TransportBar
+
+
+class SequencerScreen(Screen[None]):
+    BINDINGS = [
+        Binding("left", "cursor_left", show=False),
+        Binding("right", "cursor_right", show=False),
+        Binding("up", "cursor_up", show=False),
+        Binding("down", "cursor_down", show=False),
+        Binding("space", "toggle_step", show=False),
+        Binding("enter", "play_stop", show=False),
+        Binding("p", "play_stop", show=False),
+        Binding("[", "previous_pattern", show=False),
+        Binding("]", "next_pattern", show=False),
+        Binding("a", "toggle_accent", show=False),
+        Binding("plus", "velocity_up", show=False),
+        Binding("minus", "velocity_down", show=False),
+        Binding("m", "toggle_mute", show=False),
+        Binding("less_than", "page_left", show=False),
+        Binding("greater_than", "page_right", show=False),
+        Binding("h", "toggle_help", show=False),
+        Binding("question_mark", "toggle_help", show=False),
+        Binding("q", "quit", show=False),
+    ]
+
+    def __init__(self, controller: SequencerController) -> None:
+        super().__init__()
+        self.controller = controller
+        self.show_help = True
+
+    def compose(self) -> ComposeResult:
+        self.transport_bar = TransportBar()
+        self.step_grid = StepGrid(self.controller)
+        self.help_bar = HelpBar()
+        with Vertical():
+            yield self.transport_bar
+            yield self.step_grid
+            yield self.help_bar
+
+    def on_mount(self) -> None:
+        self.set_interval(0.05, self.refresh_from_controller)
+        self.refresh_from_controller()
+
+    def refresh_from_controller(self) -> None:
+        snapshot = self.controller.transport_snapshot()
+        self.transport_bar.update_from_snapshot(snapshot)
+        self.step_grid.refresh_grid()
+        self.help_bar.display = self.show_help
+
+    def action_cursor_left(self) -> None:
+        self.step_grid.move_cursor(0, -1)
+        self.step_grid.refresh_grid()
+
+    def action_cursor_right(self) -> None:
+        self.step_grid.move_cursor(0, 1)
+        self.step_grid.refresh_grid()
+
+    def action_cursor_up(self) -> None:
+        self.step_grid.move_cursor(-1, 0)
+        self.step_grid.refresh_grid()
+
+    def action_cursor_down(self) -> None:
+        self.step_grid.move_cursor(1, 0)
+        self.step_grid.refresh_grid()
+
+    def action_toggle_step(self) -> None:
+        self.controller.toggle_step(self.step_grid.selected_drum, self.step_grid.selected_step)
+        self.step_grid.refresh_grid()
+
+    def action_play_stop(self) -> None:
+        self.controller.play_stop_toggle()
+        self.refresh_from_controller()
+
+    def action_previous_pattern(self) -> None:
+        self.controller.previous_pattern()
+        self.step_grid.cursor_col = 0
+        self.step_grid.page_start = 0
+        self.refresh_from_controller()
+
+    def action_next_pattern(self) -> None:
+        self.controller.next_pattern()
+        self.step_grid.cursor_col = 0
+        self.step_grid.page_start = 0
+        self.refresh_from_controller()
+
+    def action_toggle_accent(self) -> None:
+        self.controller.toggle_accent(self.step_grid.selected_drum, self.step_grid.selected_step)
+        self.step_grid.refresh_grid()
+
+    def action_velocity_up(self) -> None:
+        self.controller.adjust_velocity(self.step_grid.selected_drum, self.step_grid.selected_step, 0.05)
+        self.step_grid.refresh_grid()
+
+    def action_velocity_down(self) -> None:
+        self.controller.adjust_velocity(self.step_grid.selected_drum, self.step_grid.selected_step, -0.05)
+        self.step_grid.refresh_grid()
+
+    def action_toggle_mute(self) -> None:
+        self.controller.toggle_track_mute(self.step_grid.selected_drum)
+        self.step_grid.refresh_grid()
+
+    def action_page_left(self) -> None:
+        self.step_grid.page_shift(-1)
+        self.step_grid.refresh_grid()
+
+    def action_page_right(self) -> None:
+        self.step_grid.page_shift(1)
+        self.step_grid.refresh_grid()
+
+    def action_toggle_help(self) -> None:
+        self.show_help = not self.show_help
+        self.help_bar.display = self.show_help
+
+    def action_quit(self) -> None:
+        self.controller.shutdown()
+        self.app.exit()
