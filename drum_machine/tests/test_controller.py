@@ -1,4 +1,7 @@
+from pathlib import Path
+
 from drum_machine.app.controller import SequencerController
+from drum_machine.io.project_store import load_project, save_project
 
 
 def test_toggle_step_updates_pattern_data() -> None:
@@ -31,3 +34,46 @@ def test_play_stop_commands_change_transport_state() -> None:
 
     controller.play_stop_toggle()
     assert controller.sequencer.transport.state.is_playing is False
+
+
+def test_set_drum_param_clamps_and_updates_project_kit() -> None:
+    controller = SequencerController.create_default(with_audio=False)
+
+    value = controller.set_drum_param("kick", "pitch", 999.0)
+
+    assert value == 120.0
+    assert controller.project.kit.kick.pitch == 120.0
+
+
+def test_reset_selected_param_restores_default() -> None:
+    controller = SequencerController.create_default(with_audio=False)
+    controller.set_drum_param("snare", "snap", 0.95)
+
+    restored = controller.reset_drum_param("snare", "snap")
+
+    assert restored == 0.5
+    assert controller.project.kit.snare.snap == 0.5
+
+
+def test_reset_selected_drum_restores_defaults() -> None:
+    controller = SequencerController.create_default(with_audio=False)
+    controller.set_drum_param("tom", "pitch", 240.0)
+    controller.set_drum_param("tom", "decay", 1.2)
+
+    controller.reset_drum_to_defaults("tom")
+
+    assert controller.project.kit.tom.pitch == 130.0
+    assert controller.project.kit.tom.decay == 0.40
+
+
+def test_edited_kit_persists_through_save_load_roundtrip(tmp_path: Path) -> None:
+    controller = SequencerController.create_default(with_audio=False)
+    controller.set_drum_param("kick", "drive", 0.72)
+    controller.set_drum_param("open_hat", "decay", 1.11)
+
+    output = tmp_path / "edited-kit.json"
+    save_project(controller.project, output)
+    loaded = load_project(output)
+
+    assert loaded.kit.kick.drive == 0.72
+    assert loaded.kit.open_hat.decay == 1.11
