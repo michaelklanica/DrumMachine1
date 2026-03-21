@@ -15,12 +15,22 @@ from drum_machine.ui.widgets.param_editor import ParamEditor
 
 class KitScreen(Screen[None]):
     BINDINGS = [
-        Binding("up", "param_up", show=False),
-        Binding("down", "param_down", show=False),
+        Binding("up", "drum_up", show=False),
+        Binding("down", "drum_down", show=False),
+        Binding("ctrl+up", "param_up", show=False),
+        Binding("ctrl+down", "param_down", show=False),
+        Binding("k", "param_up", show=False),
+        Binding("j", "param_down", show=False),
+        Binding("w", "param_up", show=False),
+        Binding("s", "param_down", show=False),
         Binding("left", "decrease", show=False),
         Binding("right", "increase", show=False),
+        Binding("minus", "decrease", show=False),
+        Binding("equals", "increase", show=False),
         Binding("shift+left", "decrease_coarse", show=False),
         Binding("shift+right", "increase_coarse", show=False),
+        Binding("underscore", "decrease_coarse", show=False),
+        Binding("plus", "increase_coarse", show=False),
         Binding("tab", "next_drum", show=False),
         Binding("shift+tab", "previous_drum", show=False),
         Binding("]", "next_drum", show=False),
@@ -98,6 +108,12 @@ class KitScreen(Screen[None]):
         params = self.controller.get_selected_drum_params(self.selected_drum)
         self.selected_param_index = min(len(params) - 1, self.selected_param_index + 1)
         self.refresh_view()
+
+    def action_drum_up(self) -> None:
+        self._switch_drum(-1)
+
+    def action_drum_down(self) -> None:
+        self._switch_drum(1)
 
     def _adjust_selected_param(self, direction: float, coarse: bool = False) -> None:
         drum_id = self.selected_drum
