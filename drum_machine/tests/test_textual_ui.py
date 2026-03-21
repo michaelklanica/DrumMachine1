@@ -60,16 +60,10 @@ def test_kit_screen_navigation_and_parameter_editing() -> None:
             await pilot.press("tab")
             assert kit_screen.selected_drum == "snare"
 
-            await pilot.press("ctrl+down")
+            await pilot.press("down")
             await pilot.press("right")
             assert controller.project.kit.snare.noise_mix > 0.6
 
-            await pilot.press("up")
-            assert kit_screen.selected_drum == "kick"
-            await pilot.press("down")
-            assert kit_screen.selected_drum == "snare"
-
-            await pilot.press("ctrl+down")
             await pilot.press("r")
             assert controller.project.kit.snare.noise_mix == 0.6
 

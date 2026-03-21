@@ -66,8 +66,7 @@ pytest
 
 ## Kit editor key controls
 
-- `Up` / `Down`: select drum voice
-- `Ctrl+Up` / `Ctrl+Down` or `j` / `k`: select parameter
+- `Up` / `Down`: select parameter
 - `Left` / `Right`: fine decrement/increment
 - `Shift+Left` / `Shift+Right`: coarse decrement/increment
 - `Tab` / `Shift+Tab` or `[` / `]`: previous/next drum voice
