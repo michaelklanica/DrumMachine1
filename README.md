@@ -93,6 +93,19 @@ pytest
 - `h` or `?`: toggle help footer
 - `q`: quit app
 
+### Sequencer UI flow (refined)
+
+- Top transport bar now keeps **play/stop**, **BPM**, **project dirty state**, **pattern**, **step page range**, and a compact **chain preview** visible.
+- Grid uses clearer state symbols:
+  - `·` inactive
+  - `■` active
+  - `A` accented
+  - `◦` probability-reduced inactive step
+  - selected cell is bracketed and highlighted
+- Below the grid:
+  - selection inspector shows track/step, state, velocity, probability, and mute status
+  - lightweight feedback line reports recent actions (toggle, mute, velocity/probability edits, pattern/page changes)
+
 ## Groove screen (from sequencer: `g`)
 
 - `Up` / `Down`: select groove parameter

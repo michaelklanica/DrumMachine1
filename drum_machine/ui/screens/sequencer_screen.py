@@ -4,6 +4,7 @@ from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Vertical
 from textual.screen import Screen
+from textual.widgets import Static
 
 from drum_machine.app.controller import SequencerController
 from drum_machine.ui.widgets.help_bar import HelpBar
@@ -49,15 +50,20 @@ class SequencerScreen(Screen[None]):
         super().__init__()
         self.controller = controller
         self.show_help = True
+        self.status_message = ""
         self._last_transport_signature: tuple[object, ...] | None = None
 
     def compose(self) -> ComposeResult:
         self.transport_bar = TransportBar()
         self.step_grid = StepGrid(self.controller)
+        self.selection_info = Static("", id="selection-info")
+        self.feedback_line = Static("", id="feedback-line")
         self.help_bar = HelpBar()
         with Vertical():
             yield self.transport_bar
             yield self.step_grid
+            yield self.selection_info
+            yield self.feedback_line
             yield self.help_bar
 
     def on_mount(self) -> None:
@@ -66,78 +72,121 @@ class SequencerScreen(Screen[None]):
 
     def refresh_from_controller(self) -> None:
         snapshot = self.controller.transport_snapshot()
+        summary = self.controller.get_project_summary()
         signature = (
             snapshot.pattern_id,
             snapshot.pattern_length,
             snapshot.current_step_index,
             snapshot.is_playing,
             snapshot.bpm,
+            summary.dirty,
+            self.step_grid.page_start,
+            self.step_grid.cursor_row,
+            self.step_grid.cursor_col,
         )
-        self.transport_bar.update_from_snapshot(snapshot)
+        self.transport_bar.update_from_snapshot(snapshot, summary, self.step_grid.page_start, self.step_grid.PAGE_SIZE)
         if signature != self._last_transport_signature:
             self.step_grid.refresh_grid()
             self._last_transport_signature = signature
+        self._refresh_selection_info()
         self.help_bar.display = self.show_help
+        self.feedback_line.update(self.status_message)
+
+    def _refresh_selection_info(self) -> None:
+        step = self.controller.get_step(self.step_grid.selected_drum, self.step_grid.selected_step)
+        muted = self.controller.current_pattern.tracks[self.step_grid.selected_drum].muted
+        state = "ACTIVE" if step.active else "inactive"
+        accent = "ACCENT" if step.accent else "normal"
+        muted_text = "MUTED" if muted else "unmuted"
+        self.selection_info.update(
+            f"Selected {self.step_grid.selected_drum}:{self.step_grid.selected_step + 1:02d} "
+            f"| {state} | {accent} | Vel {step.velocity:.2f} | Prob {step.probability:.2f} | {muted_text}"
+        )
+
+    def _set_status(self, message: str) -> None:
+        self.status_message = message
 
     def action_cursor_left(self) -> None:
         self.step_grid.move_cursor(0, -1)
-        self.step_grid.refresh_grid()
+        self.refresh_from_controller()
 
     def action_cursor_right(self) -> None:
         self.step_grid.move_cursor(0, 1)
-        self.step_grid.refresh_grid()
+        self.refresh_from_controller()
 
     def action_cursor_up(self) -> None:
         self.step_grid.move_cursor(-1, 0)
-        self.step_grid.refresh_grid()
+        self.refresh_from_controller()
 
     def action_cursor_down(self) -> None:
         self.step_grid.move_cursor(1, 0)
-        self.step_grid.refresh_grid()
+        self.refresh_from_controller()
 
     def action_toggle_step(self) -> None:
         self.controller.toggle_step(self.step_grid.selected_drum, self.step_grid.selected_step)
-        self.step_grid.refresh_grid()
+        step = self.controller.get_step(self.step_grid.selected_drum, self.step_grid.selected_step)
+        self._set_status(
+            f"{self.step_grid.selected_drum}:{self.step_grid.selected_step + 1:02d} "
+            f"{'enabled' if step.active else 'cleared'}"
+        )
+        self.refresh_from_controller()
 
     def action_play_stop(self) -> None:
         self.controller.play_stop_toggle()
+        state = self.controller.transport_snapshot().is_playing
+        self._set_status("Transport playing." if state else "Transport stopped.")
         self.refresh_from_controller()
 
     def action_previous_pattern(self) -> None:
         self.controller.previous_pattern()
         self.step_grid.cursor_col = 0
         self.step_grid.page_start = 0
+        self._set_status(f"Pattern {self.controller.project.current_pattern_id}")
         self.refresh_from_controller()
 
     def action_next_pattern(self) -> None:
         self.controller.next_pattern()
         self.step_grid.cursor_col = 0
         self.step_grid.page_start = 0
+        self._set_status(f"Pattern {self.controller.project.current_pattern_id}")
         self.refresh_from_controller()
 
     def action_toggle_accent(self) -> None:
         self.controller.toggle_accent(self.step_grid.selected_drum, self.step_grid.selected_step)
-        self.step_grid.refresh_grid()
+        step = self.controller.get_step(self.step_grid.selected_drum, self.step_grid.selected_step)
+        self._set_status(
+            f"{self.step_grid.selected_drum}:{self.step_grid.selected_step + 1:02d} "
+            f"accent {'on' if step.accent else 'off'}"
+        )
+        self.refresh_from_controller()
 
     def action_velocity_up(self) -> None:
         self.controller.adjust_velocity(self.step_grid.selected_drum, self.step_grid.selected_step, 0.05)
-        self.step_grid.refresh_grid()
+        velocity = self.controller.get_step(self.step_grid.selected_drum, self.step_grid.selected_step).velocity
+        self._set_status(f"Velocity {velocity:.2f}")
+        self.refresh_from_controller()
 
     def action_velocity_down(self) -> None:
         self.controller.adjust_velocity(self.step_grid.selected_drum, self.step_grid.selected_step, -0.05)
-        self.step_grid.refresh_grid()
+        velocity = self.controller.get_step(self.step_grid.selected_drum, self.step_grid.selected_step).velocity
+        self._set_status(f"Velocity {velocity:.2f}")
+        self.refresh_from_controller()
 
     def action_toggle_mute(self) -> None:
         self.controller.toggle_track_mute(self.step_grid.selected_drum)
-        self.step_grid.refresh_grid()
+        muted = self.controller.current_pattern.tracks[self.step_grid.selected_drum].muted
+        self._set_status(f"{self.step_grid.selected_drum} {'muted' if muted else 'unmuted'}")
+        self.refresh_from_controller()
 
     def action_page_left(self) -> None:
         self.step_grid.page_shift(-1)
-        self.step_grid.refresh_grid()
+        self._set_status(f"Page {self.step_grid.page_start // self.step_grid.PAGE_SIZE + 1}")
+        self.refresh_from_controller()
 
     def action_page_right(self) -> None:
         self.step_grid.page_shift(1)
-        self.step_grid.refresh_grid()
+        self._set_status(f"Page {self.step_grid.page_start // self.step_grid.PAGE_SIZE + 1}")
+        self.refresh_from_controller()
 
 
     def action_open_kit(self) -> None:
@@ -157,11 +206,15 @@ class SequencerScreen(Screen[None]):
 
     def action_probability_down(self) -> None:
         self.controller.adjust_step_probability(self.step_grid.selected_drum, self.step_grid.selected_step, -0.1)
-        self.step_grid.refresh_grid()
+        probability = self.controller.get_step(self.step_grid.selected_drum, self.step_grid.selected_step).probability
+        self._set_status(f"Probability {probability:.2f}")
+        self.refresh_from_controller()
 
     def action_probability_up(self) -> None:
         self.controller.adjust_step_probability(self.step_grid.selected_drum, self.step_grid.selected_step, 0.1)
-        self.step_grid.refresh_grid()
+        probability = self.controller.get_step(self.step_grid.selected_drum, self.step_grid.selected_step).probability
+        self._set_status(f"Probability {probability:.2f}")
+        self.refresh_from_controller()
 
     def action_toggle_help(self) -> None:
         self.show_help = not self.show_help
