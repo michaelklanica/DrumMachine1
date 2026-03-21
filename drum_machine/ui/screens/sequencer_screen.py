@@ -8,6 +8,7 @@ from textual.screen import Screen
 from drum_machine.app.controller import SequencerController
 from drum_machine.ui.widgets.help_bar import HelpBar
 from drum_machine.ui.widgets.step_grid import StepGrid
+from drum_machine.ui.screens.kit_screen import KitScreen
 from drum_machine.ui.widgets.transport_bar import TransportBar
 
 
@@ -28,6 +29,7 @@ class SequencerScreen(Screen[None]):
         Binding("m", "toggle_mute", show=False),
         Binding("less_than", "page_left", show=False),
         Binding("greater_than", "page_right", show=False),
+        Binding("k", "open_kit", show=False),
         Binding("h", "toggle_help", show=False),
         Binding("question_mark", "toggle_help", show=False),
         Binding("q", "quit", show=False),
@@ -116,6 +118,10 @@ class SequencerScreen(Screen[None]):
     def action_page_right(self) -> None:
         self.step_grid.page_shift(1)
         self.step_grid.refresh_grid()
+
+
+    def action_open_kit(self) -> None:
+        self.app.push_screen(KitScreen(self.controller))
 
     def action_toggle_help(self) -> None:
         self.show_help = not self.show_help
