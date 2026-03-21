@@ -37,6 +37,7 @@ class TransportSnapshot:
     pattern_length: int
     current_step_index: int
     groove: GrooveSnapshot
+    chain_entries: tuple[ChainEntry, ...]
 
 
 @dataclass(frozen=True)
@@ -136,6 +137,7 @@ class SequencerController:
             pattern_length=pattern.length,
             current_step_index=state.current_step_index,
             groove=self.get_groove_settings(),
+            chain_entries=tuple(self.project.chain.entries),
         )
 
     def get_project_summary(self) -> ProjectSummary:

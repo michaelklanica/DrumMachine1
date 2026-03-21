@@ -68,35 +68,37 @@ class StepGrid(Static):
 
         for row_idx, drum_id in enumerate(TRACK_ORDER):
             track = self.controller.current_pattern.tracks[drum_id]
-            row = [f"{ROW_LABELS[drum_id]:<5}"]
+            label = f"[bold]{ROW_LABELS[drum_id]:<5}[/bold]"
+            if track.muted:
+                label = f"[dim]{ROW_LABELS[drum_id]:<5}[/dim]"
+            row = [label]
             for step_idx in visible_steps:
                 step = track.steps[step_idx]
-                symbol = "."
+                symbol = "·"
+                step_style = "dim"
                 if step.active and step.accent:
                     symbol = "A"
+                    step_style = "bold magenta"
                 elif step.active:
-                    symbol = "x"
+                    symbol = "■"
+                    step_style = "bold cyan"
+                elif step.probability < 1.0:
+                    symbol = "◦"
+                    step_style = "bright_black"
 
-                style_open = ""
-                style_close = ""
+                style_open = f"[{step_style}]"
+                style_close = f"[/{step_style}]"
                 if track.muted:
                     style_open, style_close = "[dim]", "[/dim]"
                 if step_idx == snapshot.current_step_index and snapshot.is_playing:
-                    style_open, style_close = "[reverse]", "[/reverse]"
+                    style_open, style_close = "[on rgb(40,40,40)]", "[/on rgb(40,40,40)]"
                 if row_idx == self.cursor_row and step_idx == self.cursor_col:
-                    style_open, style_close = "[bold yellow]", "[/bold yellow]"
+                    style_open, style_close = "[bold black on yellow]", "[/bold black on yellow]"
                     symbol = f"[{symbol}]"
                 else:
                     symbol = f" {symbol} "
                 row.append(f"{style_open}{symbol}{style_close}")
             lines.append(" ".join(row))
-
-        lines.append("")
-        selected = self.controller.get_step(self.selected_drum, self.selected_step)
-        lines.append(
-            f"Page {self.page_start // self.PAGE_SIZE + 1} | Selected {self.selected_drum}:{self.selected_step + 1} "
-            f"| Vel {selected.velocity:.2f} | Prob {selected.probability:.2f}"
-        )
         return "\n".join(lines)
 
     def refresh_grid(self) -> None:

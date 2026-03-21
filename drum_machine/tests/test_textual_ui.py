@@ -8,6 +8,7 @@ from drum_machine.ui.screens.pattern_screen import PatternScreen
 from drum_machine.ui.screens.project_screen import ProjectScreen
 from drum_machine.ui.screens.sequencer_screen import SequencerScreen
 from drum_machine.ui.textual_app import DrumMachineTextualApp
+from drum_machine.ui.widgets.step_grid import StepGrid
 
 
 def test_sequencer_screen_keyboard_flow() -> None:
@@ -20,19 +21,25 @@ def test_sequencer_screen_keyboard_flow() -> None:
             assert isinstance(screen, SequencerScreen)
             assert screen.step_grid.cursor_row == 0
             assert screen.step_grid.cursor_col == 0
+            assert "Selected kick:01" in str(screen.selection_info.content)
 
             await pilot.press("right")
             assert screen.step_grid.cursor_col == 1
+            assert "Selected kick:02" in str(screen.selection_info.content)
 
             was_active = controller.get_step("kick", 1).active
             await pilot.press("space")
             assert controller.get_step("kick", 1).active is (not was_active)
+            feedback = str(screen.feedback_line.content)
+            assert "enabled" in feedback or "cleared" in feedback
 
             await pilot.press("p")
             assert controller.sequencer.transport.state.is_playing is True
+            assert "PLAY" in str(screen.transport_bar.content)
 
             await pilot.press("]")
             assert controller.project.current_pattern_id == "B1"
+            assert "Pattern B1" in str(screen.feedback_line.content)
 
             await pilot.press("p")
             assert controller.sequencer.transport.state.is_playing is False
@@ -173,3 +180,20 @@ def test_step_probability_and_groove_controls_edit_state() -> None:
             await pilot.press("q")
 
     asyncio.run(run())
+
+
+def test_step_grid_render_encodes_active_accent_selected_and_probability() -> None:
+    controller = SequencerController.create_default(with_audio=False)
+    grid = StepGrid(controller)
+    step_0 = controller.get_step("kick", 0)
+    step_1 = controller.get_step("kick", 1)
+    step_0.active = True
+    step_0.accent = True
+    step_1.active = False
+    step_1.probability = 0.5
+    grid.cursor_row = 0
+    grid.cursor_col = 0
+    rendered = grid.render_grid()
+    assert "A" in rendered
+    assert "◦" in rendered
+    assert "[A]" in rendered

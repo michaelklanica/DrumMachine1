@@ -2,9 +2,8 @@ from textual.widgets import Static
 
 
 HELP_TEXT = (
-    "Arrows: Move  Space: Toggle  Enter/P: Play/Stop  [ and ]: Pattern  "
-    "A: Accent  +/-: Velocity  ,/.: Probability  M: Mute Track  </>: Step Page  "
-    "K: Kit  g: Groove  G: Project  O: Patterns  C: Chain  Q: Quit"
+    "Move←↑↓→  Space Toggle  A Accent  +/- Vel  ,/. Prob  M Mute  </> Page  "
+    "Enter/P Play  [/] Pattern  K Kit  g Groove  G Project  O Patterns  C Chain  H/? Help  Q Quit"
 )
 
 
