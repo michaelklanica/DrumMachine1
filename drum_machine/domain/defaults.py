@@ -1,11 +1,39 @@
-DRUM_VOICES = ["kick", "snare", "clap", "closed_hat", "open_hat", "cymbal", "tom"]
+from __future__ import annotations
 
-DEFAULT_KIT_VOICE_PARAMS = {
-    "kick": {"frequency": 55.0, "decay": 0.25, "attack": 0.001, "drive": 0.1, "level": 1.0},
-    "snare": {"tone": 180.0, "noise": 0.65, "decay": 0.2, "level": 0.9},
-    "clap": {"noise": 0.8, "decay": 0.18, "spread": 0.03, "level": 0.85},
-    "closed_hat": {"tone": 7500.0, "decay": 0.06, "level": 0.7},
-    "open_hat": {"tone": 6500.0, "decay": 0.22, "level": 0.75},
-    "cymbal": {"tone": 5200.0, "decay": 0.5, "level": 0.8},
-    "tom": {"frequency": 120.0, "decay": 0.3, "level": 0.85},
-}
+from drum_machine.domain.models import (
+    ChainEntry,
+    Kit,
+    Pattern,
+    PatternChain,
+    Project,
+    StepEvent,
+    TrackPattern,
+)
+
+SUPPORTED_DRUM_IDS = ["kick", "snare", "clap", "closed_hat", "open_hat", "cymbal", "tom"]
+
+
+def default_kit() -> Kit:
+    return Kit()
+
+
+def default_empty_pattern(pattern_id: str = "A1", name: str = "Pattern A1", length: int = 16) -> Pattern:
+    if not 1 <= length <= 64:
+        raise ValueError("pattern length must be between 1 and 64")
+    tracks: dict[str, TrackPattern] = {}
+    for drum_id in SUPPORTED_DRUM_IDS:
+        tracks[drum_id] = TrackPattern(drum_id=drum_id, steps=[StepEvent() for _ in range(length)])
+    return Pattern(pattern_id=pattern_id, name=name, length=length, tracks=tracks)
+
+
+def default_project(name: str = "New Project") -> Project:
+    pattern = default_empty_pattern()
+    return Project(
+        version=1,
+        name=name,
+        bpm=120.0,
+        current_pattern_id=pattern.pattern_id,
+        patterns={pattern.pattern_id: pattern},
+        chain=PatternChain(entries=[ChainEntry(pattern_id=pattern.pattern_id)]),
+        kit=default_kit(),
+    )

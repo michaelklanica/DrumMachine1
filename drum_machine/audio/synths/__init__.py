@@ -1,3 +1,3 @@
-from drum_machine.audio.synths.kick import synth_kick
+from drum_machine.audio.synths.kick import KickVoice
 
-__all__ = ["synth_kick"]
+__all__ = ["KickVoice"]
