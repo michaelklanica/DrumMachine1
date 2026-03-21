@@ -95,7 +95,7 @@ def run_ui() -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description="DrumMachine1 entrypoint")
     parser.add_argument("--demo", action="store_true", help="run phase-5 sequencer-driven audio demo")
-    parser.add_argument("--ui", action="store_true", help="launch phase-6 Textual sequencer UI")
+    parser.add_argument("--ui", action="store_true", help="launch phase-8 Textual sequencer UI")
     parser.add_argument("--seconds", type=float, default=12.0, help="demo duration in seconds")
     args = parser.parse_args()
 

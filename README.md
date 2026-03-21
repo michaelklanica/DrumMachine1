@@ -2,17 +2,16 @@
 
 DrumMachine1 is a Linux-first Python terminal drum machine scaffold inspired by the Arturia DrumBrute Impact workflow.
 
-## Current scope (Phase 7)
+## Current scope (Phase 8)
 
 - Typed domain model for projects, patterns, chains, and drum parameters
-- Versioned human-readable JSON persistence
-- Sequencer step extraction with velocity/accent/mute handling
-- Lookahead scheduler that advances deterministic 1/16 timing
-- Thread-safe scheduler → audio `TriggerEvent` contract
-- Synth voices for: kick, snare, clap, closed_hat, open_hat, cymbal, tom
-- Audio engine voice instantiation + overlap mixing + voice cleanup
-- Textual sequencer screen with transport, editable step grid, and playback state
-- **New:** Textual kit editor screen for live drum parameter editing and preview
+- Versioned JSON project persistence (save/load)
+- Sequencer core + scheduler + synth audio engine wiring
+- Seven synth drum voices: kick, snare, clap, closed_hat, open_hat, cymbal, tom
+- Textual sequencer UI with step editing, transport, and kit editor
+- **Project workflow UI:** new/save/load project management screen
+- **Pattern workflow UI:** create/duplicate/rename/delete/switch patterns
+- **Chain workflow UI:** add/remove/reorder entries and edit repeats
 
 ## Quick start
 
@@ -35,54 +34,70 @@ pip install -e .[dev]
 python -m drum_machine.main --ui
 ```
 
-(Equivalent default command: `python -m drum_machine.main`.)
+(Default also works: `python -m drum_machine.main`.)
 
-### 4) Open the kit editor
-
-1. Launch the UI with one of the commands above.
-2. From the sequencer screen, press `k`.
-3. Edit parameters with the key bindings listed below.
-4. Press `Enter` or `Esc` to return to the sequencer.
-
-### 5) Run tests
+### 4) Run tests
 
 ```bash
 pytest
 ```
 
-## Sequencer key controls
+## Sequencer screen key controls
 
-- `Arrow keys`: move cursor in grid
+- `Arrow keys`: move cursor in step grid
 - `Space`: toggle active step
-- `Enter` or `p`: start/stop transport
+- `Enter` or `p`: play/stop transport
 - `[` / `]`: previous/next pattern
 - `a`: toggle accent on selected step
 - `+` / `-`: adjust selected step velocity
 - `m`: mute/unmute selected track
-- `<` / `>`: move 16-step page window for long patterns
+- `<` / `>`: move 16-step page window
 - `k`: open kit editor
+- `g`: open project manager
+- `o`: open pattern manager
+- `c`: open chain editor
 - `h` or `?`: toggle help footer
-- `q`: quit
+- `q`: quit app
 
-## Kit editor key controls
+## Project manager (from sequencer: `g`)
 
-- `Up` / `Down`: select drum voice
-- `Ctrl+Up` / `Ctrl+Down` or `j` / `k` or `w` / `s`: select parameter
-- `Left` / `Right` or `-` / `=`: fine decrement/increment
-- `Shift+Left` / `Shift+Right` or `_` / `+`: coarse decrement/increment
-- `Tab` / `Shift+Tab` or `[` / `]`: previous/next drum voice
-- `r`: reset selected parameter to default
-- `R`: reset selected drum to default parameters
-- `Space`: preview selected drum with current parameters
-- `Enter` or `Esc`: return to sequencer screen
-- `h` or `?`: toggle kit help footer
-- `q`: quit
+- `n`: create new project (name prompt)
+- `s`: save project (path prompt)
+- `l`: load project (path prompt)
+- `Enter` / `Esc`: return to sequencer
+
+Path workflow is intentionally simple: type a JSON path and press `Enter`.
+
+## Pattern manager (from sequencer: `o`)
+
+- `Up` / `Down`: select pattern row
+- `n`: create pattern (defaults to current length)
+- `d`: duplicate selected pattern
+- `r`: rename selected pattern
+- `x` or `Delete`: delete selected pattern (safely blocked if invalid)
+- `Enter`: set selected pattern as current
+- `Esc`: return
+
+## Chain editor (from sequencer: `c`)
+
+- `Up` / `Down`: select chain row
+- `a`: add entry (prompt for pattern ID)
+- `x` or `Delete`: remove selected entry (last entry is protected)
+- `u` / `j`: move selected entry up/down
+- `+` / `-`: increase/decrease repeats (`>= 1`)
+- `Enter` / `Esc`: return
+
+## Safety behavior notes
+
+- New/load project stops transport first, then rebinds scheduler/sequencer state.
+- Pattern switching via pattern manager stops transport first before switching.
+- Pattern deletion is blocked when:
+  - it is the last remaining pattern, or
+  - it is referenced in the chain.
+- Save/load errors are shown in-screen and do not replace current in-memory project.
 
 ## Notes
 
-- Parameter edits are applied to project kit state immediately.
-- Future triggers use the updated kit parameters; already-active voices keep their trigger-time settings.
-- Pattern switching is immediate to the selected pattern and playback continues from step 1 of that pattern.
 - MVP remains synth-only.
-- MIDI and sample playback are intentionally not implemented yet.
-- Linux audio playback requires PortAudio available for `sounddevice`.
+- MIDI and sample playback are intentionally out of scope.
+- Linux audio playback requires PortAudio for `sounddevice`.
