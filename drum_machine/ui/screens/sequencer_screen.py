@@ -8,7 +8,10 @@ from textual.screen import Screen
 from drum_machine.app.controller import SequencerController
 from drum_machine.ui.widgets.help_bar import HelpBar
 from drum_machine.ui.widgets.step_grid import StepGrid
+from drum_machine.ui.screens.chain_screen import ChainScreen
 from drum_machine.ui.screens.kit_screen import KitScreen
+from drum_machine.ui.screens.pattern_screen import PatternScreen
+from drum_machine.ui.screens.project_screen import ProjectScreen
 from drum_machine.ui.widgets.transport_bar import TransportBar
 
 
@@ -30,6 +33,9 @@ class SequencerScreen(Screen[None]):
         Binding("less_than", "page_left", show=False),
         Binding("greater_than", "page_right", show=False),
         Binding("k", "open_kit", show=False),
+        Binding("g", "open_project", show=False),
+        Binding("o", "open_patterns", show=False),
+        Binding("c", "open_chain", show=False),
         Binding("h", "toggle_help", show=False),
         Binding("question_mark", "toggle_help", show=False),
         Binding("q", "quit", show=False),
@@ -122,6 +128,15 @@ class SequencerScreen(Screen[None]):
 
     def action_open_kit(self) -> None:
         self.app.push_screen(KitScreen(self.controller))
+
+    def action_open_project(self) -> None:
+        self.app.push_screen(ProjectScreen(self.controller))
+
+    def action_open_patterns(self) -> None:
+        self.app.push_screen(PatternScreen(self.controller))
+
+    def action_open_chain(self) -> None:
+        self.app.push_screen(ChainScreen(self.controller))
 
     def action_toggle_help(self) -> None:
         self.show_help = not self.show_help

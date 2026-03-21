@@ -1,7 +1,10 @@
 import asyncio
 
 from drum_machine.app.controller import SequencerController
+from drum_machine.ui.screens.chain_screen import ChainScreen
 from drum_machine.ui.screens.kit_screen import KitScreen
+from drum_machine.ui.screens.pattern_screen import PatternScreen
+from drum_machine.ui.screens.project_screen import ProjectScreen
 from drum_machine.ui.screens.sequencer_screen import SequencerScreen
 from drum_machine.ui.textual_app import DrumMachineTextualApp
 
@@ -85,6 +88,39 @@ def test_kit_screen_navigation_and_parameter_editing() -> None:
             await pilot.press("enter")
             assert isinstance(app.screen, SequencerScreen)
 
+            await pilot.press("q")
+
+    asyncio.run(run())
+
+
+def test_project_pattern_chain_screens_render_and_update_state() -> None:
+    async def run() -> None:
+        controller = SequencerController.create_default(with_audio=False)
+        app = DrumMachineTextualApp(controller)
+
+        async with app.run_test() as pilot:
+            await pilot.press("g")
+            assert isinstance(app.screen, ProjectScreen)
+            await pilot.press("escape")
+
+            await pilot.press("o")
+            assert isinstance(app.screen, PatternScreen)
+            before_count = len(controller.project.patterns)
+            await pilot.press("n")
+            assert len(controller.project.patterns) == before_count + 1
+            await pilot.press("enter")
+            await pilot.press("escape")
+
+            await pilot.press("c")
+            assert isinstance(app.screen, ChainScreen)
+            before_repeats = controller.project.chain.entries[0].repeats
+            await pilot.press("plus")
+            assert controller.project.chain.entries[0].repeats == before_repeats + 1
+            await pilot.press("minus")
+            assert controller.project.chain.entries[0].repeats == before_repeats
+            await pilot.press("escape")
+
+            assert isinstance(app.screen, SequencerScreen)
             await pilot.press("q")
 
     asyncio.run(run())

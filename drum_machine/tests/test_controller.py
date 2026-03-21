@@ -1,10 +1,12 @@
 from pathlib import Path
 
+import pytest
+
 from drum_machine.app.controller import SequencerController
 from drum_machine.app.sequencer import Sequencer
 from drum_machine.audio.scheduler import StepScheduler, TriggerEvent
 from drum_machine.domain.defaults import default_project
-from drum_machine.io.project_store import load_project, save_project
+from drum_machine.domain.models import ChainEntry
 
 
 def test_toggle_step_updates_pattern_data() -> None:
@@ -69,19 +71,6 @@ def test_reset_selected_drum_restores_defaults() -> None:
     assert controller.project.kit.tom.decay == 0.40
 
 
-def test_edited_kit_persists_through_save_load_roundtrip(tmp_path: Path) -> None:
-    controller = SequencerController.create_default(with_audio=False)
-    controller.set_drum_param("kick", "drive", 0.72)
-    controller.set_drum_param("open_hat", "decay", 1.11)
-
-    output = tmp_path / "edited-kit.json"
-    save_project(controller.project, output)
-    loaded = load_project(output)
-
-    assert loaded.kit.kick.drive == 0.72
-    assert loaded.kit.open_hat.decay == 1.11
-
-
 def test_preview_starts_audio_and_emits_trigger_event() -> None:
     project = default_project("Preview Test")
     sequencer = Sequencer(project)
@@ -102,3 +91,88 @@ def test_preview_starts_audio_and_emits_trigger_event() -> None:
     assert captured_events[0].drum_id == "snare"
     assert captured_events[0].velocity == 0.7
     assert captured_events[0].accent is True
+
+
+def test_new_project_initializes_valid_state() -> None:
+    controller = SequencerController.create_default(with_audio=False)
+    controller.new_project("Fresh")
+
+    assert controller.project.name == "Fresh"
+    assert len(controller.project.patterns) == 1
+    assert controller.project.current_pattern_id in controller.project.patterns
+    assert len(controller.project.chain.entries) == 1
+    assert controller.get_current_project_path() is None
+
+
+def test_create_duplicate_rename_pattern_flow() -> None:
+    controller = SequencerController.create_default(with_audio=False)
+    created = controller.create_pattern(name="Custom", length=24)
+
+    assert created.pattern_id in controller.project.patterns
+    assert created.length == 24
+
+    duplicate = controller.duplicate_pattern(created.pattern_id)
+    assert duplicate.pattern_id != created.pattern_id
+    assert duplicate.tracks["kick"].steps[0].active == created.tracks["kick"].steps[0].active
+
+    controller.rename_pattern(duplicate.pattern_id, "Renamed")
+    assert controller.project.patterns[duplicate.pattern_id].name == "Renamed"
+
+
+def test_delete_pattern_is_blocked_when_last_or_chain_referenced() -> None:
+    controller = SequencerController.create_default(with_audio=False)
+
+    with pytest.raises(ValueError):
+        controller.delete_pattern("A1")
+
+    created = controller.create_pattern(name="Disposable")
+    controller.project.chain.entries.append(ChainEntry(pattern_id=created.pattern_id, repeats=1))
+
+    with pytest.raises(ValueError):
+        controller.delete_pattern(created.pattern_id)
+
+
+def test_set_current_pattern_updates_selection() -> None:
+    controller = SequencerController.create_default(with_audio=False)
+    target = "B1"
+    controller.set_current_pattern(target)
+
+    assert controller.project.current_pattern_id == target
+    assert controller.sequencer.transport.state.current_pattern_id == target
+
+
+def test_chain_entry_crud_and_move_and_repeats() -> None:
+    controller = SequencerController.create_default(with_audio=False)
+
+    controller.add_chain_entry("B1", repeats=2)
+    assert controller.list_chain_entries()[-1].pattern_id == "B1"
+
+    controller.move_chain_entry(1, 0)
+    assert controller.list_chain_entries()[0].pattern_id == "B1"
+
+    controller.set_chain_repeats(0, 3)
+    assert controller.list_chain_entries()[0].repeats == 3
+
+    with pytest.raises(ValueError):
+        controller.set_chain_repeats(0, 0)
+
+    controller.remove_chain_entry(1)
+    assert len(controller.list_chain_entries()) == 1
+
+
+def test_save_load_roundtrip_through_controller(tmp_path: Path) -> None:
+    controller = SequencerController.create_default(with_audio=False)
+    controller.create_pattern(name="SavedPattern")
+    controller.add_chain_entry(controller.project.current_pattern_id, repeats=2)
+    controller.set_drum_param("kick", "drive", 0.72)
+
+    output = tmp_path / "controller-roundtrip.json"
+    controller.save_project(str(output))
+
+    loaded_controller = SequencerController.create_default(with_audio=False)
+    loaded_controller.load_project(str(output))
+
+    assert loaded_controller.project.name == controller.project.name
+    assert loaded_controller.project.patterns.keys() == controller.project.patterns.keys()
+    assert loaded_controller.project.chain.entries == controller.project.chain.entries
+    assert loaded_controller.project.kit.kick.drive == 0.72
