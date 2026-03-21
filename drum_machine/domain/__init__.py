@@ -1,20 +1,41 @@
-from drum_machine.domain.defaults import DEFAULT_KIT_VOICE_PARAMS, DRUM_VOICES
+from drum_machine.domain.defaults import SUPPORTED_DRUM_IDS, default_empty_pattern, default_kit, default_project
 from drum_machine.domain.models import (
+    ChainEntry,
+    ClapParams,
+    ClosedHatParams,
+    CymbalParams,
+    KickParams,
     Kit,
+    OpenHatParams,
     Pattern,
     PatternChain,
     Project,
+    SnareParams,
     StepEvent,
+    TomParams,
     TrackPattern,
 )
+from drum_machine.domain.validation import ValidationError, validate_project
 
 __all__ = [
-    "DEFAULT_KIT_VOICE_PARAMS",
-    "DRUM_VOICES",
-    "Kit",
-    "Pattern",
-    "PatternChain",
-    "Project",
+    "SUPPORTED_DRUM_IDS",
     "StepEvent",
     "TrackPattern",
+    "Pattern",
+    "ChainEntry",
+    "PatternChain",
+    "KickParams",
+    "SnareParams",
+    "ClapParams",
+    "ClosedHatParams",
+    "OpenHatParams",
+    "CymbalParams",
+    "TomParams",
+    "Kit",
+    "Project",
+    "ValidationError",
+    "validate_project",
+    "default_kit",
+    "default_empty_pattern",
+    "default_project",
 ]

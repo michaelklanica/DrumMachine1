@@ -1,65 +1,124 @@
 from __future__ import annotations
 
-from typing import Any
-
-from pydantic import BaseModel, Field, field_validator, model_validator
-
-from drum_machine.domain.defaults import DEFAULT_KIT_VOICE_PARAMS
+from dataclasses import dataclass, field
 
 
-class StepEvent(BaseModel):
-    step: int = Field(ge=0)
-    velocity: float = Field(default=1.0, ge=0.0, le=1.0)
-    probability: float = Field(default=1.0, ge=0.0, le=1.0)
+@dataclass
+class StepEvent:
+    active: bool = False
+    velocity: float = 1.0
+    accent: bool = False
+
+    def __post_init__(self) -> None:
+        if not 0.0 <= self.velocity <= 1.0:
+            raise ValueError("velocity must be in range 0.0..1.0")
 
 
-class TrackPattern(BaseModel):
-    voice: str
-    steps: list[StepEvent] = Field(default_factory=list)
+@dataclass
+class TrackPattern:
+    drum_id: str
+    steps: list[StepEvent] = field(default_factory=list)
+    muted: bool = False
 
 
-class Pattern(BaseModel):
-    id: str
-    length_steps: int = Field(default=16)
-    tracks: dict[str, TrackPattern] = Field(default_factory=dict)
-
-    @field_validator("length_steps")
-    @classmethod
-    def validate_length_steps(cls, value: int) -> int:
-        if value < 1 or value > 64:
-            raise ValueError("length_steps must be between 1 and 64")
-        return value
-
-
-class PatternChain(BaseModel):
-    order: list[str] = Field(default_factory=list)
-
-
-class Kit(BaseModel):
-    name: str = "Default Kit"
-    voice_params: dict[str, dict[str, float]] = Field(
-        default_factory=lambda: {k: v.copy() for k, v in DEFAULT_KIT_VOICE_PARAMS.items()}
-    )
-
-
-class Project(BaseModel):
+@dataclass
+class Pattern:
+    pattern_id: str
     name: str
-    tempo_bpm: float = Field(default=120.0, ge=20.0, le=300.0)
-    swing: float = Field(default=0.0, ge=0.0, le=0.75)
-    kit: Kit = Field(default_factory=Kit)
-    patterns: list[Pattern] = Field(default_factory=list)
-    chain: PatternChain = Field(default_factory=PatternChain)
+    length: int
+    tracks: dict[str, TrackPattern] = field(default_factory=dict)
 
-    @model_validator(mode="after")
-    def validate_chain_pattern_ids(self) -> Project:
-        valid_ids = {pattern.id for pattern in self.patterns}
-        invalid = [pattern_id for pattern_id in self.chain.order if pattern_id not in valid_ids]
-        if invalid:
-            raise ValueError(f"chain references unknown pattern IDs: {invalid}")
-        return self
+    def __post_init__(self) -> None:
+        if not 1 <= self.length <= 64:
+            raise ValueError("pattern length must be between 1 and 64")
 
-    def get_pattern_map(self) -> dict[str, Pattern]:
-        return {pattern.id: pattern for pattern in self.patterns}
 
-    def model_payload(self) -> dict[str, Any]:
-        return self.model_dump(mode="json")
+@dataclass
+class ChainEntry:
+    pattern_id: str
+    repeats: int = 1
+
+    def __post_init__(self) -> None:
+        if self.repeats < 1:
+            raise ValueError("repeats must be >= 1")
+
+
+@dataclass
+class PatternChain:
+    entries: list[ChainEntry] = field(default_factory=list)
+
+
+@dataclass
+class KickParams:
+    pitch: float = 55.0
+    decay: float = 0.30
+    drive: float = 0.20
+    level: float = 0.90
+
+
+@dataclass
+class SnareParams:
+    tone: float = 0.5
+    noise_mix: float = 0.6
+    snap: float = 0.5
+    decay: float = 0.25
+    level: float = 0.85
+
+
+@dataclass
+class ClapParams:
+    tone: float = 0.5
+    decay: float = 0.30
+    width: float = 0.5
+    level: float = 0.8
+
+
+@dataclass
+class ClosedHatParams:
+    tone: float = 0.7
+    decay: float = 0.10
+    level: float = 0.70
+
+
+@dataclass
+class OpenHatParams:
+    tone: float = 0.7
+    decay: float = 0.35
+    level: float = 0.75
+
+
+@dataclass
+class CymbalParams:
+    tone: float = 0.6
+    decay: float = 0.60
+    level: float = 0.75
+
+
+@dataclass
+class TomParams:
+    pitch: float = 130.0
+    decay: float = 0.40
+    tone: float = 0.55
+    level: float = 0.80
+
+
+@dataclass
+class Kit:
+    kick: KickParams = field(default_factory=KickParams)
+    snare: SnareParams = field(default_factory=SnareParams)
+    clap: ClapParams = field(default_factory=ClapParams)
+    closed_hat: ClosedHatParams = field(default_factory=ClosedHatParams)
+    open_hat: OpenHatParams = field(default_factory=OpenHatParams)
+    cymbal: CymbalParams = field(default_factory=CymbalParams)
+    tom: TomParams = field(default_factory=TomParams)
+
+
+@dataclass
+class Project:
+    version: int
+    name: str
+    bpm: float
+    current_pattern_id: str
+    patterns: dict[str, Pattern]
+    chain: PatternChain
+    kit: Kit

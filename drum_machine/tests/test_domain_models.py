@@ -1,25 +1,33 @@
 import pytest
 
-from drum_machine.domain.models import Pattern, PatternChain, Project, StepEvent, TrackPattern
+from drum_machine.domain.defaults import default_empty_pattern, default_project
+from drum_machine.domain.models import ChainEntry, PatternChain, Project
+from drum_machine.domain.validation import ValidationError, validate_project
 
 
-def test_project_objects_can_be_created() -> None:
-    event = StepEvent(step=0, velocity=1.0)
-    track = TrackPattern(voice="kick", steps=[event])
-    pattern = Pattern(id="A1", length_steps=16, tracks={"kick": track})
-    project = Project(name="Test Project", patterns=[pattern], chain=PatternChain(order=["A1"]))
+def test_create_default_project() -> None:
+    project = default_project()
 
-    assert project.name == "Test Project"
-    assert project.patterns[0].tracks["kick"].steps[0].step == 0
+    assert project.version == 1
+    assert project.current_pattern_id in project.patterns
 
 
-def test_pattern_length_validation() -> None:
+def test_create_pattern_valid_length() -> None:
+    pattern = default_empty_pattern(length=32)
+    assert pattern.length == 32
+
+
+def test_reject_invalid_pattern_lengths() -> None:
     with pytest.raises(ValueError):
-        Pattern(id="A1", length_steps=128)
-
-
-def test_chain_references_valid_pattern_ids() -> None:
-    pattern = Pattern(id="A1", length_steps=16)
+        default_empty_pattern(length=0)
 
     with pytest.raises(ValueError):
-        Project(name="Bad Chain", patterns=[pattern], chain=PatternChain(order=["B2"]))
+        default_empty_pattern(length=65)
+
+
+def test_chain_validation_rejects_missing_pattern() -> None:
+    project = default_project()
+    project.chain = PatternChain(entries=[ChainEntry(pattern_id="missing", repeats=1)])
+
+    with pytest.raises(ValidationError):
+        validate_project(project)

@@ -1,3 +1,1 @@
-from drum_machine.audio.engine import AudioEngine
-
-__all__ = ["AudioEngine"]
+"""Audio package for engines, schedulers, mixers and voices."""
