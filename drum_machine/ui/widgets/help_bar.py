@@ -3,7 +3,7 @@ from textual.widgets import Static
 
 HELP_TEXT = (
     "Arrows: Move  Space: Toggle  Enter/P: Play/Stop  [ and ]: Pattern  "
-    "A: Accent  +/-: Velocity  M: Mute Track  </>: Step Page  Q: Quit"
+    "A: Accent  +/-: Velocity  M: Mute Track  </>: Step Page  K: Kit Editor  Q: Quit"
 )
 
 
