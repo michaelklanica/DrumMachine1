@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from textual.app import ComposeResult
 from textual.binding import Binding
-from textual.containers import Horizontal, Vertical
+from textual.containers import Vertical
 from textual.screen import Screen
 from textual.widgets import Static
 
@@ -69,9 +69,8 @@ class KitScreen(Screen[None]):
         with Vertical():
             yield self.header
             yield self.hint
-            with Horizontal():
-                yield self.drum_selector
-                yield self.param_editor
+            yield self.drum_selector
+            yield self.param_editor
             yield self.help_bar
 
     def on_mount(self) -> None:
@@ -91,6 +90,12 @@ class KitScreen(Screen[None]):
             self.selected_param_index = min(self.selected_param_index, len(params) - 1)
         else:
             self.selected_param_index = 0
+        selected_label = params[self.selected_param_index][1] if params else "N/A"
+        selected_value = params[self.selected_param_index][2] if params else 0.0
+        self.hint.update(
+            "Kit editor: edit drum synth parameters used by future hits. "
+            f"Selected param: {selected_label}={selected_value:.3f}"
+        )
 
         self.drum_selector.update_selector(self.drum_entries, self.selected_drum)
         self.param_editor.update_params(params, self.selected_param_index)
