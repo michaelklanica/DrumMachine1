@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from drum_machine.audio.scheduler import ScheduledEvent
+from drum_machine.audio.scheduler import TriggerEvent
 from drum_machine.audio.synths.clap import ClapVoice
 from drum_machine.audio.synths.cymbal import CymbalVoice
 from drum_machine.audio.synths.hats import ClosedHatVoice, OpenHatVoice
@@ -11,7 +11,7 @@ from drum_machine.audio.voice_base import Voice
 from drum_machine.domain.models import Project
 
 
-def create_voice(event: ScheduledEvent, project: Project, sample_rate: int) -> Voice | None:
+def create_voice(event: TriggerEvent, project: Project, sample_rate: int) -> Voice | None:
     if event.drum_id == "kick":
         return KickVoice(
             project.kit.kick, velocity=event.velocity, accent=event.accent, sample_rate=sample_rate

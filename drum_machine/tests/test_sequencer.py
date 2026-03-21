@@ -8,6 +8,24 @@ def test_step_duration_at_bpm() -> None:
     assert transport.step_duration_seconds == 0.125
 
 
+def test_step_event_extraction_honors_active_muted_and_inactive() -> None:
+    project = default_project()
+    seq = Sequencer(project)
+    pid = project.current_pattern_id
+
+    project.patterns[pid].tracks["kick"].steps[0].active = True
+    project.patterns[pid].tracks["kick"].steps[0].velocity = 0.4
+    project.patterns[pid].tracks["kick"].steps[0].accent = True
+    project.patterns[pid].tracks["snare"].steps[0].active = True
+    project.patterns[pid].tracks["snare"].muted = True
+
+    events = seq.get_step_events(pid, 0)
+    assert len(events) == 1
+    assert events[0].drum_id == "kick"
+    assert events[0].velocity == 0.4
+    assert events[0].accent is True
+
+
 def test_advance_through_16_step_pattern() -> None:
     project = default_project()
     seq = Sequencer(project)
@@ -55,12 +73,10 @@ def test_chain_repeats_and_loops() -> None:
 
     seq = Sequencer(project)
     seq.set_pattern_length("A1", 2)
-    # consume two loops of A1 (2 steps each)
     for _ in range(4):
         seq.advance_step()
     assert seq.transport.state.current_pattern_id == "B1"
 
-    # after B1 completes once, loop back to A1
     for _ in range(4):
         seq.advance_step()
     assert seq.transport.state.current_pattern_id == "A1"

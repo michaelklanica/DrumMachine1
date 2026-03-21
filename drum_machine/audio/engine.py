@@ -11,7 +11,7 @@ except OSError:
     sd = None
 
 from drum_machine.audio.mixer import VoiceMixer
-from drum_machine.audio.scheduler import EventQueue, ScheduledEvent
+from drum_machine.audio.scheduler import EventQueue, TriggerEvent
 from drum_machine.audio.synths.factory import create_voice
 from drum_machine.domain.models import Project
 
@@ -24,10 +24,10 @@ class AudioEngine:
         self.stream: Any | None = None
         self.voice_mixer = VoiceMixer()
         self.event_queue = EventQueue()
-        self._incoming: queue.SimpleQueue[ScheduledEvent] = queue.SimpleQueue()
+        self._incoming: queue.SimpleQueue[TriggerEvent] = queue.SimpleQueue()
         self._stream_time = 0.0
 
-    def enqueue_event(self, event: ScheduledEvent) -> None:
+    def enqueue_event(self, event: TriggerEvent) -> None:
         self._incoming.put(event)
 
     def _drain_incoming(self) -> None:
@@ -59,6 +59,7 @@ class AudioEngine:
             return
         if sd is None:
             raise RuntimeError("sounddevice requires PortAudio on this system")
+        self._stream_time = 0.0
         self.stream = sd.OutputStream(
             samplerate=self.sample_rate,
             channels=1,
