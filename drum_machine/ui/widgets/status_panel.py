@@ -1,9 +1,3 @@
-from textual.widgets import Static
+from drum_machine.ui.widgets.transport_bar import TransportBar
 
-
-class StatusPanel(Static):
-    def __init__(self) -> None:
-        super().__init__(
-            "DrumMachine1 scaffold loaded.\n"
-            "Next: transport wiring, step editor, and voice expansion."
-        )
+__all__ = ["TransportBar"]
