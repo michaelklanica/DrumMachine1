@@ -77,6 +77,23 @@ def test_voice_factory_dispatches_all_supported_drums() -> None:
         assert isinstance(voice, expected[drum_id])
 
 
+
+
+def test_new_triggers_use_updated_kit_params_without_retroactive_voice_changes() -> None:
+    project = default_project()
+
+    event = TriggerEvent(0.0, "kick", velocity=1.0, accent=False)
+    first_voice = create_voice(event, project, sample_rate=48_000)
+    assert isinstance(first_voice, KickVoice)
+    original_pitch = first_voice.pitch
+
+    project.kit.kick.pitch = 92.0
+
+    second_voice = create_voice(event, project, sample_rate=48_000)
+    assert isinstance(second_voice, KickVoice)
+    assert second_voice.pitch == 92.0
+    assert first_voice.pitch == original_pitch
+
 def test_engine_accepts_all_drum_events_without_crashing() -> None:
     project = default_project()
     engine = AudioEngine(project, sample_rate=48_000, block_size=256)
